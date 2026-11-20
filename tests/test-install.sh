@@ -105,7 +105,7 @@ expect_code() {
 stage_repo() {
   local dest=$1
   mkdir -p "$dest"
-  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
+  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
   chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh" "$dest/tests/test-install.sh" 2>/dev/null || true
   chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh"
 }
@@ -175,9 +175,34 @@ grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则�
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
   fail "根 AGENTS.md 含有用户规则标记，可能被误装成全局规则"
 fi
-for item in plan cross redteam history handover retro; do
+for item in options spec check-spec review-spec recon cross redteam history handover retro; do
   grep -q "$item" "$ROOT/README.md" || fail "README 没有提到 $item"
 done
+[ ! -d "$ROOT/skills/plan" ] || fail "不应再保留会盖住 /plan 的 skill"
+grep -q 'check-spec' "$ROOT/shared/AGENTS.md" || fail "共享规则没有改用 check-spec"
+grep -q '1500' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diff 体量闸门"
+grep -q '一次只改一个仓库' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少跨仓库纪律"
+grep -q '接口约定' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少接口约定"
+if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
+  fail "共享规则不应使用 IMPORTANT"
+fi
+grep -q '瘦身' "$ROOT/skills/retro/SKILL.md" || fail "retro 缺少规则瘦身"
+grep -q 'REVIEW.md' "$ROOT/skills/review-spec/SKILL.md" || fail "review-spec 没有引用 REVIEW.md"
+grep -q 'verification-before-completion' "$ROOT/skills/check-spec/SKILL.md" || fail "check-spec 没有注明来源"
+grep -q '未修改文件' "$ROOT/skills/recon/SKILL.md" || fail "recon 没有写明不改文件"
+for item in project-map.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md; do
+  [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
+done
+grep -q 'SUPERPOWERS_DISABLE_TELEMETRY' "$ROOT/extras.md" || fail "extras 没有写遥测开关"
+grep -q 'uv tool install specify-cli' "$ROOT/extras.md" || fail "extras 没有写已核实的 spec-kit 命令"
+grep -q 'example-skills@anthropic-agent-skills' "$ROOT/extras.md" || fail "extras 没有写已核实的 webapp-testing 安装方式"
+grep -q '没有会执行这些安装命令的脚本' "$ROOT/extras.md" || fail "extras 应写明不会自动安装"
+if grep -R -n -E 'uv tool install|plugin install|git clone' "$ROOT/scripts"; then
+  fail "安装脚本不应自动拉取第三方内容"
+fi
+if grep -R -n -E '/Users/|/home/ubuntu' "$ROOT/templates"; then
+  fail "模板含有某台机器的路径"
+fi
 for item in "第一性原理" "问题定义" "二阶" "三套" "跨领域" "反方" "Git" "接手" "数据缺口" "返工"; do
   grep -q "$item" "$ROOT/README.md" || fail "README 没有覆盖：$item"
 done
@@ -220,8 +245,16 @@ ok "预演和未知参数都不改文件"
 expect_ok "$home" "$install"
 assert_symlink "$home/.codex/AGENTS.md" "$shared"
 assert_symlink "$home/.claude/agent-kit/AGENTS.md" "$shared"
-assert_symlink "$home/.agents/skills/plan" "$repo_phys/skills/plan"
+assert_symlink "$home/.agents/skills/options" "$repo_phys/skills/options"
+assert_symlink "$home/.agents/skills/recon" "$repo_phys/skills/recon"
+assert_symlink "$home/.claude/skills/spec" "$repo_phys/skills/spec"
+assert_symlink "$home/.claude/skills/check-spec" "$repo_phys/skills/check-spec"
+assert_symlink "$home/.claude/skills/review-spec" "$repo_phys/skills/review-spec"
 assert_symlink "$home/.claude/skills/retro" "$repo_phys/skills/retro"
+[ ! -e "$home/.agents/skills/plan" ] && [ ! -L "$home/.agents/skills/plan" ] || fail "首次安装不应留下 plan"
+[ ! -e "$home/.cursor" ] || fail "默认不应创建 Cursor skills 目录"
+[ ! -e "$home/.claude/settings.json" ] || fail "默认不应写入 Claude settings"
+[ ! -e "$home/.codex/hooks.json" ] || fail "默认不应写入 Codex hooks"
 [ ! -e "$home/.codex/skills" ] || fail "默认不应写入旧的 Codex skills 目录"
 [ "$(count_marker "$home/.claude/CLAUDE.md")" -eq 1 ] || fail "导入块应只有一块"
 grep -F -q '@agent-kit/AGENTS.md' "$home/.claude/CLAUDE.md" || fail "缺少相对导入"
@@ -244,7 +277,7 @@ printf 'other-claude-skill\n' > "$home/.claude/skills/other/SKILL.md"
 printf 'USER LATER\n' >> "$home/.claude/CLAUDE.md"
 expect_ok "$home" "$uninstall"
 [ ! -e "$home/.codex/AGENTS.md" ] || fail "卸载后全局规则链接还应删除"
-[ ! -L "$home/.agents/skills/plan" ] || fail "卸载后 skill 链接还应删除"
+[ ! -L "$home/.agents/skills/options" ] || fail "卸载后 skill 链接还应删除"
 [ ! -e "$home/.claude/agent-kit" ] || fail "卸载后应删除空的 agent-kit 目录"
 [ ! -e "$home/.agent-kit" ] || fail "卸载后应删除清单目录"
 cmp -s "$home/.codex/config.toml" <(printf 'keep-me\n') || fail "卸载删掉了 Codex 的其他配置"
@@ -259,11 +292,11 @@ cmp -s "$home/.codex/config.toml" <(printf 'keep-me\n') || fail "第二次卸载
 ok "卸载只撤销本工具的内容，并可以重复执行"
 
 conflict="$BASE/conflict home"
-mkdir -p "$conflict/.codex" "$conflict/.claude" "$conflict/.agents/skills/plan" "$conflict/.claude/skills/plan"
+mkdir -p "$conflict/.codex" "$conflict/.claude" "$conflict/.agents/skills/options" "$conflict/.claude/skills/options"
 printf 'USER RULES\n' > "$conflict/.codex/AGENTS.md"
 printf 'USER CLAUDE\n' > "$conflict/.claude/CLAUDE.md"
-printf 'USER SKILL\n' > "$conflict/.agents/skills/plan/SKILL.md"
-printf 'USER CLAUDE SKILL\n' > "$conflict/.claude/skills/plan/SKILL.md"
+printf 'USER SKILL\n' > "$conflict/.agents/skills/options/SKILL.md"
+printf 'USER CLAUDE SKILL\n' > "$conflict/.claude/skills/options/SKILL.md"
 fingerprint "$conflict" "$BASE/conflict-before"
 expect_code 2 "$conflict" "$install"
 fingerprint "$conflict" "$BASE/conflict-after"
@@ -274,17 +307,17 @@ ok "已有规则和同名 skill 时整次安装都不修改"
 
 expect_ok "$conflict" "$install" --backup-and-link --import-into-existing
 assert_symlink "$conflict/.codex/AGENTS.md" "$shared"
-assert_symlink "$conflict/.agents/skills/plan" "$repo_phys/skills/plan"
-assert_symlink "$conflict/.claude/skills/plan" "$repo_phys/skills/plan"
+assert_symlink "$conflict/.agents/skills/options" "$repo_phys/skills/options"
+assert_symlink "$conflict/.claude/skills/options" "$repo_phys/skills/options"
 [ "$(count_marker "$conflict/.claude/CLAUDE.md")" -eq 1 ] || fail "追加后应只有一个导入块"
 grep -F -q 'USER CLAUDE' "$conflict/.claude/CLAUDE.md" || fail "追加时应保留原有 CLAUDE.md"
 agents_bak=$(find "$conflict/.codex" -maxdepth 1 -name 'AGENTS.md.agent-kit-bak.*')
 claude_bak=$(find "$conflict/.claude" -maxdepth 1 -name 'CLAUDE.md.agent-kit-bak.*')
-plan_bak=$(find "$conflict/.agents/skills" -maxdepth 1 -name 'plan.agent-kit-bak.*')
-[ -n "$agents_bak" ] && [ -n "$claude_bak" ] && [ -n "$plan_bak" ] || fail "没有留下备份"
+options_bak=$(find "$conflict/.agents/skills" -maxdepth 1 -name 'options.agent-kit-bak.*')
+[ -n "$agents_bak" ] && [ -n "$claude_bak" ] && [ -n "$options_bak" ] || fail "没有留下备份"
 cmp -s "$agents_bak" <(printf 'USER RULES\n') || fail "AGENTS.md 备份内容不对"
 cmp -s "$claude_bak" <(printf 'USER CLAUDE\n') || fail "CLAUDE.md 备份内容不对"
-cmp -s "$plan_bak/SKILL.md" <(printf 'USER SKILL\n') || fail "skill 备份内容不对"
+cmp -s "$options_bak/SKILL.md" <(printf 'USER SKILL\n') || fail "skill 备份内容不对"
 cp "$conflict/.claude/CLAUDE.md" "$BASE/claude-imported"
 bak_count=$(find "$conflict" -name '*.agent-kit-bak.*' | wc -l | tr -d '[:space:]')
 expect_ok "$conflict" "$install"
@@ -297,23 +330,23 @@ expect_ok "$conflict" "$uninstall"
 cmp -s "$conflict/.codex/AGENTS.md" <(printf 'USER RULES\n') || fail "卸载没有恢复原来的 AGENTS.md"
 [ ! -L "$conflict/.codex/AGENTS.md" ] || fail "恢复后的 AGENTS.md 不应仍是链接"
 cmp -s "$conflict/.claude/CLAUDE.md" <(printf 'USER CLAUDE\n') || fail "卸载没有保留原来的 CLAUDE.md 正文"
-[ -d "$conflict/.agents/skills/plan" ] && [ ! -L "$conflict/.agents/skills/plan" ] || fail "卸载没有恢复原来的 skill 目录"
-cmp -s "$conflict/.agents/skills/plan/SKILL.md" <(printf 'USER SKILL\n') || fail "恢复的 skill 内容不对"
+[ -d "$conflict/.agents/skills/options" ] && [ ! -L "$conflict/.agents/skills/options" ] || fail "卸载没有恢复原来的 skill 目录"
+cmp -s "$conflict/.agents/skills/options/SKILL.md" <(printf 'USER SKILL\n') || fail "恢复的 skill 内容不对"
 [ -f "$claude_bak" ] || fail "追加导入的备份副本应保留给用户确认"
 ok "卸载恢复被移走的原配置，并保留追加前的副本"
 
 relink_home="$BASE/relink home"
 old_rules="$BASE/old marked/AGENTS.md"
-mkdir -p "$(dirname "$old_rules")" "$relink_home/.codex" "$relink_home/.agents/skills/plan"
+mkdir -p "$(dirname "$old_rules")" "$relink_home/.codex" "$relink_home/.agents/skills/options"
 cp "$shared" "$old_rules"
 ln -s "$old_rules" "$relink_home/.codex/AGENTS.md"
-printf 'block-relink\n' > "$relink_home/.agents/skills/plan/SKILL.md"
+printf 'block-relink\n' > "$relink_home/.agents/skills/options/SKILL.md"
 expect_code 2 "$relink_home" "$install" --relink
 [ "$(readlink "$relink_home/.codex/AGENTS.md")" = "$old_rules" ] || fail "--relink 在其他冲突未解时不应先改链接"
 [ ! -e "$relink_home/.claude" ] || fail "--relink 遇冲突时不应创建其他文件"
 ok "还有其他冲突时，即使带了 --relink 也不会先改已有链接"
 
-rm -rf "$relink_home/.agents/skills/plan"
+rm -rf "$relink_home/.agents/skills/options"
 expect_ok "$relink_home" "$install" --relink
 assert_symlink "$relink_home/.codex/AGENTS.md" "$shared"
 ok "带标记的旧链接只在 --relink 且没有其他冲突时改挂"
@@ -377,15 +410,160 @@ assert_real_untouched
 [ ! -e "$BASE/env-codex-home" ] || fail "override 测试写进了环境 CODEX_HOME"
 ok "AGENTS.override.md 只警告，不修改"
 
+retire_home="$BASE/retire dangling"
+mkdir -p "$retire_home/.agents/skills" "$retire_home/.claude/skills"
+ln -s "$repo_phys/skills/plan" "$retire_home/.agents/skills/plan"
+ln -s "$repo_phys/skills/plan" "$retire_home/.claude/skills/plan"
+expect_ok "$retire_home" "$install" --dry-run
+[ -L "$retire_home/.agents/skills/plan" ] || fail "预演不应删除旧 plan 链接"
+expect_ok "$retire_home" "$install"
+[ ! -e "$retire_home/.agents/skills/plan" ] && [ ! -L "$retire_home/.agents/skills/plan" ] || fail "应移除指向本仓库的旧 plan 链接"
+[ ! -e "$retire_home/.claude/skills/plan" ] && [ ! -L "$retire_home/.claude/skills/plan" ] || fail "Claude 侧的旧 plan 链接也应移除"
+assert_symlink "$retire_home/.agents/skills/options" "$repo_phys/skills/options"
+if grep -F "$(printf 'link\t%s/.agents/skills/plan' "$retire_home")" "$retire_home/.agent-kit/manifest"; then
+  fail "新清单不应再记录已退役的 plan"
+fi
+ok "指向本仓库 skills/plan 的旧链接会被移除"
+
+marked="$BASE/old checkout/skills/plan"
+marked_home="$BASE/marked home"
+mkdir -p "$marked" "$marked_home/.agents/skills"
+cat > "$marked/SKILL.md" <<'EOF'
+---
+name: plan
+description: 旧稿
+---
+<!-- agent-kit:skill -->
+EOF
+ln -s "$marked" "$marked_home/.agents/skills/plan"
+expect_ok "$marked_home" "$install"
+[ ! -L "$marked_home/.agents/skills/plan" ] || fail "带标记的旧 plan 链接应移除"
+[ -f "$marked/SKILL.md" ] || fail "移除链接时不应删除旧目录里的文件"
+ok "带 agent-kit 标记且名为 plan 的旧链接会被移除"
+
+user_plan="$BASE/user plan home"
+mkdir -p "$user_plan/.agents/skills/plan"
+printf 'USER PLAN\n' > "$user_plan/.agents/skills/plan/SKILL.md"
+expect_ok "$user_plan" "$install"
+[ -d "$user_plan/.agents/skills/plan" ] && [ ! -L "$user_plan/.agents/skills/plan" ] || fail "用户自己的 plan 目录应保留"
+cmp -s "$user_plan/.agents/skills/plan/SKILL.md" <(printf 'USER PLAN\n') || fail "用户 plan 内容被改了"
+assert_symlink "$user_plan/.agents/skills/recon" "$repo_phys/skills/recon"
+ok "用户自己的 plan 目录不会被删"
+
+user_link="$BASE/user link home"
+user_target="$BASE/user owned plan/skills/plan"
+mkdir -p "$user_target" "$user_link/.agents/skills"
+printf 'not ours\n' > "$user_target/SKILL.md"
+ln -s "$user_target" "$user_link/.agents/skills/plan"
+expect_ok "$user_link" "$install"
+[ "$(readlink "$user_link/.agents/skills/plan")" = "$user_target" ] || fail "没有标记的用户 plan 链接应保留"
+ok "没有标记的 plan 链接不会被删"
+
+blocked="$BASE/blocked retire"
+mkdir -p "$blocked/.agents/skills/options" "$blocked/.claude" "$blocked/.codex"
+printf 'BLOCK\n' > "$blocked/.agents/skills/options/SKILL.md"
+ln -s "$repo_phys/skills/plan" "$blocked/.agents/skills/plan"
+expect_code 2 "$blocked" "$install"
+[ -L "$blocked/.agents/skills/plan" ] || fail "有冲突时不应先删掉旧 plan 链接"
+cmp -s "$blocked/.agents/skills/options/SKILL.md" <(printf 'BLOCK\n') || fail "冲突时改动了用户的 options"
+ok "存在其他冲突时，旧 plan 链接也不动"
+
+legacy_plan="$BASE/legacy plan home"
+mkdir -p "$legacy_plan/.codex/skills"
+ln -s "$repo_phys/skills/plan" "$legacy_plan/.codex/skills/plan"
+expect_ok "$legacy_plan" "$install"
+[ ! -e "$legacy_plan/.codex/skills/plan" ] && [ ! -L "$legacy_plan/.codex/skills/plan" ] || fail "未加 legacy 参数也应移除本工具的旧 plan 链接"
+[ ! -e "$legacy_plan/.codex/skills/options" ] || fail "未加 legacy 参数不应安装其他旧路径 skill"
+assert_symlink "$legacy_plan/.agents/skills/options" "$repo_phys/skills/options"
+ok "旧 Codex skills 目录里的 plan 链接会被移除，其他 skill 不跟着装进去"
+
+cursor_home="$BASE/cursor home"
+mkdir -p "$cursor_home"
+expect_ok "$cursor_home" "$install" --cursor-skills
+assert_symlink "$cursor_home/.cursor/skills/recon" "$repo_phys/skills/recon"
+assert_symlink "$cursor_home/.agents/skills/recon" "$repo_phys/skills/recon"
+expect_ok "$cursor_home" "$uninstall"
+[ ! -e "$cursor_home/.cursor/skills/recon" ] || fail "卸载应删除 Cursor skill 链接"
+ok "只有 --cursor-skills 才写入 ~/.cursor/skills"
+
+cursor_keep="$BASE/cursor keep"
+mkdir -p "$cursor_keep/.cursor/skills/recon"
+printf 'CURSOR USER\n' > "$cursor_keep/.cursor/skills/recon/SKILL.md"
+expect_code 2 "$cursor_keep" "$install" --cursor-skills
+cmp -s "$cursor_keep/.cursor/skills/recon/SKILL.md" <(printf 'CURSOR USER\n') || fail "Cursor 同名 skill 被覆盖"
+[ ! -e "$cursor_keep/.agents" ] || fail "Cursor 冲突时应整次安装都不改"
+ok "已有 Cursor skill 时不覆盖"
+
+hooks_proj="$BASE/proj with spaces"
+mkdir -p "$hooks_proj/.claude"
+printf 'keep-settings\n' > "$hooks_proj/.claude/settings.json"
+hooks_home="$BASE/hooks home"
+mkdir -p "$hooks_home"
+expect_ok "$hooks_home" "$install" --dry-run --hooks-into "$hooks_proj"
+[ ! -e "$hooks_proj/.codex/hooks.json" ] || fail "预演不应复制 hook"
+expect_ok "$hooks_home" "$install" --hooks-into "$hooks_proj"
+[ -x "$hooks_proj/.claude/hooks/stop-verify.sh" ] || fail "应复制可执行的 stop hook"
+[ -f "$hooks_proj/.codex/hooks.json" ] || fail "应复制 Codex hooks 示例"
+[ -f "$hooks_proj/.cursor/hooks.json" ] || fail "应复制 Cursor hooks 示例"
+[ -f "$hooks_proj/.agent-kit/verify-command.example" ] || fail "应复制验证命令示例"
+[ ! -e "$hooks_proj/.agent-kit/verify-command" ] || fail "不应替用户创建真正的验证命令"
+cmp -s "$hooks_proj/.claude/settings.json" <(printf 'keep-settings\n') || fail "已有 settings.json 被覆盖"
+expect_ok "$hooks_home" "$uninstall"
+[ -f "$hooks_proj/.codex/hooks.json" ] || fail "卸载不应删除项目里的 hook 副本"
+ok "hook 示例按项目复制，不覆盖已有文件，卸载也不删除"
+
+python3 -m json.tool "$ROOT/templates/hooks/claude/settings.example.json" >/dev/null
+python3 -m json.tool "$ROOT/templates/hooks/codex/hooks.example.json" >/dev/null
+python3 -m json.tool "$ROOT/templates/hooks/cursor/hooks.example.json" >/dev/null
+ok "hook 示例是合法 JSON"
+
+hook="$ROOT/templates/hooks/stop-verify.sh"
+bash -n "$hook"
+set +e
+HOOK_DIALECT=claude bash "$hook" </dev/null >"$BASE/hook-allow.txt" 2>"$BASE/hook-allow.err"
+hook_status=$?
+set -e
+[ "$hook_status" -eq 0 ] || fail "没有验证命令时应放行，实际 $hook_status"
+[ ! -s "$BASE/hook-allow.txt" ] || fail "Claude 放行时不应打印 JSON"
+set +e
+VERIFY_COMMAND='exit 1' HOOK_DIALECT=claude bash "$hook" </dev/null >"$BASE/hook-block.txt"
+hook_status=$?
+set -e
+[ "$hook_status" -eq 0 ] || fail "验证失败时应由 JSON 拦住，实际 $hook_status"
+python3 - "$BASE/hook-block.txt" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+assert data.get("decision") == "block", data
+assert "exit 1" in data.get("reason", "") or "退出码" in data.get("reason", "")
+PY
+printf '%s\n' '{"status":"aborted","loop_count":1}' | HOOK_DIALECT=cursor VERIFY_COMMAND='exit 1' bash "$hook" >"$BASE/hook-abort.txt"
+cmp -s "$BASE/hook-abort.txt" <(printf '%s\n' '{}') || fail "Cursor aborted 时不应继续跟进"
+printf '%s\n' '{"status":"completed","loop_count":5}' | HOOK_DIALECT=cursor VERIFY_COMMAND='exit 1' bash "$hook" >"$BASE/hook-loop.txt"
+cmp -s "$BASE/hook-loop.txt" <(printf '%s\n' '{}') || fail "Cursor loop_count 达到 5 时不应继续跟进"
+printf '%s\n' '{"status":"completed","loop_count":1}' | HOOK_DIALECT=cursor VERIFY_COMMAND='exit 1' bash "$hook" >"$BASE/hook-follow.txt"
+python3 - "$BASE/hook-follow.txt" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+assert "followup_message" in data, data
+PY
+ok "Stop hook 按命令结果放行或拦住"
+
+format_hook="$ROOT/templates/hooks/claude/format-after-edit.sh"
+bash -n "$format_hook"
+printf '%s\n' '{"tool_input":{"file_path":".env"}}' | FORMAT_COMMAND="touch \"$BASE/format-ran\"" bash "$format_hook"
+[ ! -e "$BASE/format-ran" ] || fail "格式化 hook 不应处理 .env"
+printf '%s\n' '{"tool_input":{"file_path":"src/app.ts"}}' | bash "$format_hook"
+ok "格式化 hook 在没有命令或遇到 .env 时退出 0"
+
 legacy_home="$BASE/legacy home"
 mkdir -p "$legacy_home/.codex/skills/.system"
 printf 'system-skill\n' > "$legacy_home/.codex/skills/.system/keep"
 expect_ok "$legacy_home" "$install" --legacy-codex-skills
-assert_symlink "$legacy_home/.codex/skills/plan" "$repo_phys/skills/plan"
-assert_symlink "$legacy_home/.agents/skills/plan" "$repo_phys/skills/plan"
+assert_symlink "$legacy_home/.codex/skills/options" "$repo_phys/skills/options"
+assert_symlink "$legacy_home/.agents/skills/options" "$repo_phys/skills/options"
 cmp -s "$legacy_home/.codex/skills/.system/keep" <(printf 'system-skill\n') || fail "旧目录安装影响了 .system"
 expect_ok "$legacy_home" "$uninstall"
-[ ! -e "$legacy_home/.codex/skills/plan" ] || fail "卸载应删除旧路径上的 skill 链接"
+[ ! -e "$legacy_home/.codex/skills/options" ] || fail "卸载应删除旧路径上的 skill 链接"
 cmp -s "$legacy_home/.codex/skills/.system/keep" <(printf 'system-skill\n') || fail "卸载影响了 .system"
 ok "旧 Codex skills 路径只有显式参数才写，并且不碰 .system"
 

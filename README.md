@@ -1,10 +1,10 @@
 # agent-kit
 
-Codex 和 Claude Code 共用的个人规则与 skills。常驻规则只有三条：先找根因、先核对问题定义、改动大时写出二阶和三阶影响。其余七条放在六个按需调用的 skill 里。小任务直接做，不必把十条都走一遍。
+先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
 
-规则正文在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写如何维护本仓库，安装脚本不会把它装进用户主目录。
+常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
-## 快速开始
+## 安装和更新
 
 ```bash
 git clone https://github.com/minchowang/agent-kit.git
@@ -12,7 +12,16 @@ cd agent-kit
 ./scripts/install.sh
 ```
 
-安装后可以这样确认：
+更新：
+
+```bash
+git pull
+./scripts/install.sh
+```
+
+只改规则或 skill 的文字时，`git pull` 就够，链接指向仓库文件。增加或改名 skill 之后要再跑一次安装脚本。目标已经正确时，它不会改文件。
+
+确认 Codex、Claude Code 和 Cursor 能看到同一套内容：
 
 ```bash
 ls -l "$HOME/.codex/AGENTS.md"
@@ -21,15 +30,9 @@ ls -l "$HOME/.agents/skills"
 ls -l "$HOME/.claude/skills"
 ```
 
-`~/.codex/AGENTS.md` 和 `~/.claude/agent-kit/AGENTS.md` 应指向本仓库的 `shared/AGENTS.md`。六个 skill 目录应分别出现在 Codex 与 Claude Code 的用户技能目录里。
+前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex 读 `$HOME/.agents/skills`。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。Cursor 也会读 `$HOME/.agents/skills`，本地一般不必再加 `--cursor-skills`。
 
-更新规则正文：
-
-```bash
-git pull
-```
-
-链接指向仓库文件，拉取后两边都会看到新内容。想再检查链接是否还在，可以重复执行 `./scripts/install.sh`。目标已经正确时，它不会改文件。
+在工具里再确认一次：Codex 运行 `/skills`，应能看到 `options`、`spec`、`check-spec`、`review-spec`、`recon`。Claude Code 输入 `/spec` 应出现本工具的描述，而不是一个不存在的命令。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
 
 卸载：
 
@@ -37,15 +40,67 @@ git pull
 ./scripts/uninstall.sh
 ```
 
+只删除清单里记录的、而且仍然指向当时目标的链接，并去掉 Claude 导入块。用户自己的 skill、`AGENTS.override.md` 和 `config.toml` 不动。清单丢了就不会猜测该删什么。
+
 下面的测试只用临时目录，不会安装到当前用户的真实主目录：
 
 ```bash
 ./tests/test-install.sh
 ```
 
-## 日常可以怎么说
+## 日常小任务
 
-前三条不用点名 skill。后七条可以直接说下面的话，也可以在 Codex 里用 `$名称`，在 Claude Code 里用 `/名称`。
+范围清楚就直接做，不必先写 SPEC，也不必出三套方案。
+
+> 把登录失败时的提示改成「账号或密码不正确」。只改这一处文案。跑这个仓库 README 里的测试命令，把命令和结果写在结尾。
+
+## 复杂任务
+
+1. 用 spec 写 `SPEC.md`：目标、范围内、范围外、输入到输出的验收标准、每条怎么验证。没写完不实现。
+2. 能写成测试的验收，先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
+3. 用工具自带的 `/plan` 看一遍计划。这是计划模式，不是本仓库的 options。只有做法之间真有取舍时才用 options，给出三套方案。
+4. 小步改。单次 diff 大约超过 1500 行，或跨很多模块时，先拆开。
+5. 用 Codex 的 `/goal`，或本仓库可选的 Stop hook，按验收命令循环。Claude Code 的 `/goal` 是另一个模型看对话，它不代替实际跑命令。
+6. 用 review-spec：没看过实现的新上下文只对照 SPEC。Claude 写的交给 Codex 的 `/review`，Codex 写的交给 Claude 的 `/code-review`。
+7. 用 retro 看返工。同一类问题第二次出现，优先写成 lint、测试或 CI。
+
+## 多项目联合开发
+
+不熟悉的几个仓库先用 recon。它只读，给每个仓库一份项目地图：怎么启动、怎么测试、主要模块、API、消息、数据表和风险。再给一份跨项目的依赖和调用关系。没读到的写「没有看到」，不确定的列成问题，不猜测，也不改仓库文件。
+
+确认地图之后：
+
+1. 在总目录写跨项目 `SPEC.md` 和 `templates/cross-repo-contract.md` 那种接口约定，写明字段、错误码、版本兼容和发布顺序。
+2. 等用户确认。确认前不改接口。
+3. 按仓库拆开。一次只改一个仓库，一个仓库一个会话、worktree 或分支。先改接口提供方，再改调用方。每一步只跑那个仓库自己的测试。
+4. 跨仓库一起看结果时，用项目里已有的 compose 或同等端到端命令。仓库里没有这条命令就写成未验证，不要现编一个。
+5. 用另一个模型对照 SPEC 和 `REVIEW.md` 审查。review-spec 不能自己切换到另一个产品。
+6. 确认过的地图再沉淀进各仓库的 `AGENTS.md`，只留验证命令、坑和仓库里看不出来的决定。这一步已经不是 recon。
+
+Claude Code 加多目录，2026-11-20 核对过 [CLI reference](https://code.claude.com/docs/en/cli-reference) 和 [large codebases](https://code.claude.com/docs/en/large-codebases)：
+
+```bash
+claude --add-dir ../apps ../lib
+```
+
+会话里用 `/add-dir`。要一直带上，把路径写进 `permissions.additionalDirectories`。`--add-dir` 让 Claude 能读和改这些目录里的文件，路径必须是已存在的目录。大多数 `.claude/` 配置不会从这些目录发现。用 `--add-dir` 或 `/add-dir` 时，对方的 skills 会加载；要连 CLAUDE.md 和 rules 一起加载，启动前设置 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`。写在 `additionalDirectories` 里的目录只给文件访问，不加载 CLAUDE.md、rules 和 skills。
+
+Codex 加多目录，同一天核对过 [CLI reference](https://developers.openai.com/codex/cli/reference) 和 [config reference](https://developers.openai.com/codex/config-reference)：
+
+```bash
+codex --cd ../api
+codex --add-dir ../web --add-dir ../contracts
+```
+
+`--cd`（`-C`）设置这次会话的工作目录。`--add-dir` 可以重复，文档写的是在主工作区之外再给这些目录写权限。需要更多目录的写权限时，文档建议用它，而不是改成 `--sandbox danger-full-access`。要长期保留，在 `sandbox_mode = "workspace-write"` 时配置 `sandbox_workspace_write.writable_roots`。
+
+可以在总目录执行 `codex`，或 `codex --cd <总目录>`。这只是把工作目录设成总目录。文档没有写它会自动把每个子仓库当成独立项目，也没有写 `--add-dir` 会加载那个目录自己的 `AGENTS.md`。总目录如果不是 Git 仓库，Codex 会不会读那里的 `AGENTS.md`，本次没有核实。协作规则要在每个仓库的 `AGENTS.md` 里留一句，或在会话里指出总目录的 `workspace-AGENTS.md`。
+
+有人报告 Ubuntu 上 `--add-dir` 配合 workspace-write 没有放开写入，而 `writable_roots` 可以：<https://github.com/openai/codex/issues/18448>。本环境没有复现。
+
+## 十条可以怎么说
+
+前三条不用点名 skill。其余可以直接说下面的话。Codex 用 `$名称` 或 `/skills`。Claude Code 和 Cursor 用 `/名称`。
 
 1. 这个失败从第一性原理看，最本质的原因是什么？先给证据，再修，并说明怎样验证原因已经消失。
 2. 先问会改变选择的偏好和约束，再给三套有取舍的方案。我选定之前不要改代码。
@@ -58,166 +113,154 @@ git pull
 9. 分析最近 14 天最慢的 PR。写明时区、起止时间和数据缺口。没有读到的时长不要补。
 10. 复盘最近 14 天的 bug、返工、回滚和重复修改，提炼共因，并建议规则、自动化或 skill。不要直接改我的全局配置。
 
-第 9 条和第 10 条都由 retro 完成。你把天数换成自己的 N 即可。原帖里的 `XX` 只是占位，不是一个真实天数。
+第 9 条和第 10 条都由 retro 完成。天数换成自己的 N。原帖里的 `XX` 只是占位。
 
-## 十项怎么映射
+| 项 | 原则 | 放在哪里 | 不适用 |
+| --- | --- | --- | --- |
+| 1 | 第一性原理，修根因 | 常驻规则，按需写 | 原因已经有证据的小改 |
+| 2 | 三套有取舍的方案 | `options` | 已经指定唯一做法。`/plan` 是工具自带的计划模式 |
+| 3 | 质疑问题定义 | 常驻规则，按需写 | 完成标准已经写明 |
+| 4 | 二阶、三阶影响 | 常驻规则，按需写 | 局部、可逆的小改 |
+| 5 | 跨领域类比 | `cross` | 只是查一个 API |
+| 6 | 最强反方 | `redteam` | 还没有方案 |
+| 7 | Git 历史里的有意设计和遗留 | `history` | 没有提交或 PR 证据 |
+| 8 | 接手成本 | `handover` | 只出报告 |
+| 9 | 最慢的 PR 和数据缺口 | `retro` | 没有时间戳就不编时长 |
+| 10 | 返工共因 | `retro` | 样本不够不能上升成规律 |
 
-| 项 | 原则 | 放在哪里 | 适用 | 不适用 |
-| --- | --- | --- | --- | --- |
-| 1 | 第一性原理，修根因 | 常驻 `shared/AGENTS.md` | 失败、缺陷、说不清为什么的行为 | 原因已经有证据的小改。仍用一两句写原因和验证，不必写成调查报告 |
-| 2 | 先澄清偏好和约束，再给三套有取舍的方案 | `plan` | 设计、重构，不同做法会放弃不同的东西 | 用户已经指定唯一做法，或这处修改没有取舍 |
-| 3 | 质疑问题定义，分开需求、症状、原因、手段和目标 | 常驻 `shared/AGENTS.md` | 请求把现象、手段和目标混在一起 | 需求、约束和完成标准已经写明，并且定义站得住 |
-| 4 | 推演二阶、三阶影响 | 常驻 `shared/AGENTS.md` | 跨模块、改变用户可见行为、提高复杂度或以后的维护成本 | 局部、可逆、没有跨模块影响的小改。一两句说明影响即可 |
-| 5 | 跨领域类比，并验证类比边界 | `cross` | 当前结构可能不合适，想借用别处的做法 | 语法、API 名称，或已经有明确的局部改法 |
-| 6 | 先找最强反方、反例和边界，再重评方案 | `redteam` | 方案已经成形，准备动手之前 | 还没有方案，或只是在查一个事实 |
-| 7 | 用真实 Git 历史和关键 PR 区分有意设计与历史包袱 | `history` | 接手或清理，要判断一段设计现在还有没有理由 | 没有提交、PR 或文件证据时。不能靠代码风格猜测，也不能直接删 |
-| 8 | 评估新人接手的认知成本，重点看命名、抽象和职责 | `handover` | 想知道别人接手时会卡在哪里 | 已经明确根因的行为修复。这个 skill 只出报告 |
-| 9 | 分析最近 N 天真实最慢的 PR，写明时间口径和数据缺口 | `retro` | 要看评审、反复修改、CI 或范围哪里慢 | 没有时间戳或没有 PR 记录时。不能编时长 |
-| 10 | 从 bug、返工、回滚和重复修改提炼共因，并建议规则、自动化或 skill | `retro` | 同一类成本反复出现 | 样本不够时不能上升成规律。未要求时不改全局规则 |
+另外四个按需 skill：`spec` 写验收，`check-spec` 按验收取证，`review-spec` 对照规格审 diff，`recon` 只读摸底多个仓库。验收取证不要占用 Claude Code 自带的 `/verify`。
 
-Codex 里对应的调用是 `$plan`、`$cross`、`$redteam`、`$history`、`$handover`、`$retro`，也可以先运行 `/skills` 再选。Claude Code 里是 `/plan`、`/cross`、`/redteam`、`/history`、`/handover`、`/retro`。描述对上任务时，两边都可能自动选用；skill 里写了何时不要用，小任务不应被自动升成完整流程。
+## 权限底线
 
-## 安装、更新、卸载
+不建议使用 `--dangerously-skip-permissions`，也不建议使用绕过审批和沙箱的参数，例如 Codex 的 `--dangerously-bypass-approvals-and-sandbox`。长任务可以用工具自己的自动模式或 `/goal`，那和关掉沙箱不是一回事。
 
-脚本支持 macOS 和 Linux 的 bash，尊重 `HOME`，路径里可以有空格。默认先检查全部目标，有冲突就一条都不改。不会使用 `ln -sfn` 或 `ln -sf`。
+无人值守要放在 worktree 或容器里，并配上拒绝规则。示例在 `templates/hooks/`：Claude 拒绝读取 `.env` 和 `secrets/`，Codex 用前缀规则拒绝 force push。这些示例默认不安装。Codex 的 PreToolUse 出错或超时会放行，不是完整的安全闸。读拒绝也挡不住程序自己打开文件。
+
+## 社区共识
+
+下面是 2026-11-20 读过的公开说法，用来解释本仓库为什么这样写。没有把某个人的整套工作流原样搬过来。
+
+- 给 agent 一条能自己判断做完没有的办法。界面用浏览器看，移动端用模拟器，后端要能一条命令启动。Boris Cherny：<https://x.com/bcherny/status/2063792263067754658>
+- 像跟同事说话：说做什么、做到什么程度、怎样验证，不必先搭很多脚手架。Boris Cherny：<https://x.com/bcherny/status/2107565388250874193>
+- 同一类问题第二次出现，写成 lint、测试或 CI，而不是再修一次。团队自己的审查标准写成 REVIEW.md。Boris Cherny：<https://x.com/bcherny/status/2077460395279692197>
+- 把假设写出来。不要顺手改无关注释和代码，做完看有没有多余抽象和死代码。重要代码要有人看着。Andrej Karpathy：<https://x.com/karpathy/status/2015883857489522876>
+- diff 大约超过 1500 行就拆开再审。这是经验，不是硬性上限。Mitchell Hashimoto：<https://x.com/mitchellh/status/2066645959539556852>
+- 瓶颈会从写代码移到证明写对了。验收要分层，不要只靠一句「应该好了」。Addy Osmani：<https://x.com/addyosmani/status/2111604705340326393>
+- `--dangerously-skip-permissions` 会把本该拦住的破坏命令放过去。Simon Willison：<https://x.com/simonw/status/1998447540916936947>
+
+还有两处没有收成一条规则：
+
+- 先计划，还是先粗做一版。Claude Code 和 Codex 都有计划模式；Boris Cherny 提醒不要过度搭脚手架。Mitchell Hashimoto 的做法是先宽松实现，diff 太大再拆。本仓库的默认是：小任务直接做；会影响结果的歧义先问或写 SPEC；真有取舍再用 options。
+- agent 集群是否被说得过热。Karpathy 认为集群的说法超过了现状，重要代码仍要人看。Boris Cherny 把多 agent 的动态流程当作长任务的一种做法。本仓库不默认开一群 agent。跨仓库是一个仓库一个会话。
+
+写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 spec、check-spec 和 review-spec：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
+
+推荐的外部 skill、为什么不要全局启用 superpowers，以及引入前要看的 hook 和遥测，写在 `extras.md`。本仓库没有会自动安装第三方内容的脚本。
+
+## 可选的 hook
+
+`templates/hooks/` 默认不安装。确认要放进某个项目时：
+
+```bash
+./scripts/install.sh --hooks-into /path/to/project
+```
+
+已有文件不覆盖。复制进去的示例不写入卸载清单，卸载不会删它们。项目里没有 `.agent-kit/verify-command` 时，Stop hook 放行，避免把会话卡死。验证命令非零才拦住。Cursor 的 `stop` 用 `followup_message`，`loop_count` 达到 5 或状态是 aborted、error 时不再跟进。
+
+Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格式化 hook 在 `format.fragment.json`，要自己合并，默认的 `settings.example.json` 不含它。
+
+## 和各工具的差别
+
+| | Codex | Claude Code | Cursor |
+| --- | --- | --- | --- |
+| 全局规则 | `$CODEX_HOME/AGENTS.md`，默认 `~/.codex` | `~/.claude/CLAUDE.md` 里的 `@agent-kit/AGENTS.md` | 用户 Rules 不是一个文件。项目用根目录或子目录的 `AGENTS.md` |
+| 技能 | `$HOME/.agents/skills`，`$名称` 或 `/skills` | `~/.claude/skills`，`/名称` | 也读 `~/.agents/skills`。`--cursor-skills` 才写入 `~/.cursor/skills`，可能和前两处重复列出 |
+| 计划 | `/plan` | `/plan` | 用会话里的计划，不另造同名 skill |
+| 对照验收 | `check-spec` | `check-spec`。自带 `/verify` 是构建并运行应用 | `check-spec` |
+| 审 diff | 用户明确要求时才能用子 agent。另有 `/review` | `/code-review`，别名 `/review` | 用户明确要求时用新的子 agent |
+| 多目录 | `--cd`、重复的 `--add-dir` | `--add-dir`、`/add-dir` | 打开多根工作区。本次没有把 Cursor 的多根参数写成命令 |
+
+非空的 `AGENTS.override.md` 会让 Codex 忽略全局 `AGENTS.md`。安装脚本只警告，不改它。项目说明从仓库根走到当前目录，默认合并上限是 `project_doc_max_bytes`，文档写的默认值是 32 KiB。
+
+当前 Codex 仍会扫描 `$CODEX_HOME/skills`。默认不往那里放链接。很旧的版本才加 `--legacy-codex-skills`。升级时，若旧的 `plan` 链接能证明是本工具管理的，脚本会去掉它，避免挡住计划模式。用户自己的 `plan` 目录或链接保留。
+
+## 安装脚本还做什么
+
+脚本支持 macOS 和 Linux 的 bash，尊重 `HOME`，路径里可以有空格。默认先检查全部目标，有冲突就一条都不改，包括本该移除的旧 `plan` 链接。不会使用 `ln -sfn` 或 `ln -sf`。
 
 | 命令 | 作用 |
 | --- | --- |
-| `./scripts/install.sh` | 目标不存在时创建链接和导入块。已有文件则退出并说明，不覆盖 |
+| `./scripts/install.sh` | 目标不存在时创建链接和导入块 |
 | `./scripts/install.sh --dry-run` | 只打印计划 |
-| `./scripts/install.sh --backup-and-link` | 明确选择：把已有的 `AGENTS.md`、同名 skill，或符号链接形式的 `CLAUDE.md` 移走备份，再建立链接 |
-| `./scripts/install.sh --import-into-existing` | 明确选择：先复制已有的普通文件 `CLAUDE.md`，再追加导入块 |
-| `./scripts/install.sh --relink` | 已有链接指向另一份带本工具标记的规则或 skill 时，改指当前仓库 |
-| `./scripts/install.sh --legacy-codex-skills` | 额外链接到 `$CODEX_HOME/skills`。当前 Codex 可能因此把同一个 skill 列两次 |
-| `./scripts/install.sh --home DIR` | 安装到别的主目录。测试用，目录必须已经存在 |
-| `./scripts/uninstall.sh` | 按清单撤销。没有清单就不删任何文件 |
-| `./scripts/uninstall.sh --home DIR` | 卸载当时用同一个 `--home` 安装的那一份 |
+| `./scripts/install.sh --backup-and-link` | 移走已有的 `AGENTS.md`、同名 skill，或符号链接形式的 `CLAUDE.md`，再建立链接 |
+| `./scripts/install.sh --import-into-existing` | 备份已有的普通文件 `CLAUDE.md`，再追加导入块 |
+| `./scripts/install.sh --relink` | 链接指向另一份带本工具标记的内容时，改指当前仓库 |
+| `./scripts/install.sh --legacy-codex-skills` | 额外链接到 `$CODEX_HOME/skills` |
+| `./scripts/install.sh --cursor-skills` | 额外链接到 `$HOME/.cursor/skills` |
+| `./scripts/install.sh --hooks-into DIR` | 把 hook 示例复制进已存在的项目目录 |
+| `./scripts/install.sh --home DIR` | 安装到别的主目录。目录必须已经存在 |
+| `./scripts/uninstall.sh` | 按清单撤销。没有清单就不删 |
 
-`--home` 存在时，脚本忽略环境里的 `CODEX_HOME`，改为使用这个主目录下的 `.codex`。真实安装时如果设置了 `CODEX_HOME`，全局 `AGENTS.md` 会放进那个目录。技能仍放在 `$HOME/.agents/skills`，这是当前 Codex 文档写的用户目录，不跟 `CODEX_HOME` 走。
+`--home` 存在时忽略环境变量 `CODEX_HOME`。真实安装如果设置了 `CODEX_HOME`，全局 `AGENTS.md` 会放进那个目录。技能仍在 `$HOME/.agents/skills`。
 
-更新分两种：
-
-- 改规则或 skill 的文字：在仓库里 `git pull`。不需要重新链接。
-- 仓库换了路径：确认旧链接指向带 `agent-kit:shared-rules` 或 `agent-kit:skill` 标记的内容后，执行 `./scripts/install.sh --relink`。
-
-卸载会做这些事：
-
-- 删除清单里记录的、而且仍然指向当时目标的符号链接。
-- 删除本工具新建的、标记块以外没有内容的 `CLAUDE.md`。
-- 如果 `CLAUDE.md` 里还有你的文字，只删除 `<!-- agent-kit:begin -->` 到 `<!-- agent-kit:end -->` 之间的块。
-- 安装时被移走的原文件或原目录，等原路径空出来后移回去。
-- 追加导入前复制的 `*.agent-kit-bak.*` 会留下。确认内容无误后可以自己删。
-- 删除本工具创建且已经空了的目录。
-- 不删除 `AGENTS.override.md`、其他 skill、`config.toml`、标记块以外的文字，也不删除清单里没有的路径。
-
-## 已有配置怎么迁移
-
-早先的初稿建议把仓库根目录的 `AGENTS.md` 链接到 `~/.codex/AGENTS.md`，用 `echo >> ~/.claude/CLAUDE.md` 追加一行导入，并用 `ln -sfn` 把 skill 链进 `~/.codex/skills` 和 `~/.claude/skills`。那个做法有三个问题：根目录文件现在只写仓库维护说明；`ln -sfn` 会换掉同名 skill；`echo >>` 每次执行都会再追加一行。
-
-按现在的布局迁移：
-
-1. 先自己留一份 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md` 和同名 skill 的副本。
-2. 已有普通文件或指向旧稿的链接时，执行 `./scripts/install.sh --backup-and-link`。初稿没有本工具的标记，所以 `--relink` 不会改它。
-3. `CLAUDE.md` 里还有你要保留的文字时，再加上 `--import-into-existing`。脚本会先复制一份 `CLAUDE.md.agent-kit-bak.*`，再追加导入块。
-4. 初稿追加的 `@~/agent-kit/AGENTS.md` 不是本工具的标记块，脚本不会自动删。仓库更新后，那一行可能导入已经改成维护说明的根文件。确认后自己删掉那一行。
-5. 同名 skill 如果已经被 `ln -sfn` 换掉，原来的目录不在磁盘上的话，本工具无法找回。
-
-可以先看会改什么：
-
-```bash
-./scripts/install.sh --dry-run --backup-and-link --import-into-existing
-```
-
-脚本不会再询问一次。这两个参数就是明确选择。
-
-## 全局规则和项目规则
-
-Codex 每次启动先看 Codex 家目录，默认是 `~/.codex`，也可以用 `CODEX_HOME` 换地方。这里如果有非空的 `AGENTS.override.md`，就只用它，不读旁边的 `AGENTS.md`。安装脚本发现这个文件时会警告，但不会改它。然后再从项目根走到当前目录，每一层最多取一个说明文件，靠近当前目录的内容排在后面。默认合并上限是 `project_doc_max_bytes`，文档写的默认值是 32 KiB。
-
-因此本仓库根目录的 `AGENTS.md` 只在你打开本仓库时作为项目说明出现，会和全局规则叠在一起。它不应该被链接到 `~/.codex/AGENTS.md`。用户全局规则是 `shared/AGENTS.md`。
-
-Claude Code 的用户说明是 `~/.claude/CLAUDE.md`，项目说明是 `./CLAUDE.md` 或 `./.claude/CLAUDE.md`。文件会一起进入上下文，离当前目录更近的排在后面。官方导入语法是 `@路径`。相对路径相对于写着这行导入的文件，不相对于你启动命令的目录。代码片段和围栏代码块里的 `@` 不会被导入。
-
-本工具在 `~/.claude/CLAUDE.md` 里写的是：
-
-```text
-@agent-kit/AGENTS.md
-```
-
-对应文件是 `~/.claude/agent-kit/AGENTS.md`，它是指向 `shared/AGENTS.md` 的符号链接。导入行本身没有空格，所以 `HOME` 里有空格也不影响这一行。
-
-Claude 的记忆文档写明 Claude Code 读取 `CLAUDE.md` 而不是 `AGENTS.md`，并建议在 `CLAUDE.md` 里用 `@AGENTS.md` 导入。同一套文档的目录说明又写，项目里的 `AGENTS.md` 可以代替 `CLAUDE.md` 被加载。两处说法不完全一致。用户全局规则不依赖第二句，而是写进文档明确要求的 `~/.claude/CLAUDE.md`。本仓库同时放了根目录 `CLAUDE.md`，内容只有 `@AGENTS.md` 和一句维护提示，用来让 Claude Code 读到仓库维护说明。
-
-技能目录：
-
-| 产品 | 用户技能目录 | 显式调用 |
-| --- | --- | --- |
-| Codex | `$HOME/.agents/skills/<name>/SKILL.md` | `$name`，或 `/skills` |
-| Claude Code | `$HOME/.claude/skills/<name>/SKILL.md` | `/name` |
-
-当前 Codex 加载器还为了兼容而扫描 `$CODEX_HOME/skills`。默认不往那里放链接，避免同一个 skill 出现两次。很旧的版本如果只认识这个目录，再使用 `--legacy-codex-skills`。两边的文档都说明会跟随指向技能目录的符号链接。本工具只链接每一个 skill 目录，不把整个 `skills` 目录换成一个符号链接，这样你原来放在旁边的其他 skill 还在。
-
-项目自己的 `.agents/skills` 或 `.claude/skills` 和用户目录是分开的。同名时两边都可能出现。本工具不会把 skill 写进当前项目。
+早先把仓库根目录的 `AGENTS.md` 链到用户目录，并用 `ln -sfn` 覆盖同名 skill。那个根文件现在只写维护说明。已有旧文件时，先自己留副本，再用 `--backup-and-link`。`CLAUDE.md` 里还有要留的文字时加上 `--import-into-existing`。可以先 `--dry-run`。脚本不会再询问一次，这两个参数就是明确选择。
 
 ## 目录
 
 ```text
-AGENTS.md                 维护本仓库的说明，不安装到用户主目录
-CLAUDE.md                 导入上面的维护说明
-shared/AGENTS.md          安装到用户全局的常驻规则
-skills/plan/SKILL.md      第 2 项
-skills/cross/SKILL.md     第 5 项
-skills/redteam/SKILL.md   第 6 项
-skills/history/SKILL.md   第 7 项
-skills/handover/SKILL.md  第 8 项
-skills/retro/SKILL.md     第 9、10 项
+AGENTS.md                         维护本仓库，不安装
+CLAUDE.md                         导入上面的维护说明
+shared/AGENTS.md                  用户全局规则
+skills/options/SKILL.md           第 2 项，三套方案
+skills/spec/SKILL.md              先写 SPEC
+skills/check-spec/SKILL.md        按验收取证
+skills/review-spec/SKILL.md       对照 SPEC 审 diff
+skills/recon/SKILL.md             多仓库只读摸底
+skills/cross/SKILL.md             第 5 项
+skills/redteam/SKILL.md           第 6 项
+skills/history/SKILL.md           第 7 项
+skills/handover/SKILL.md          第 8 项
+skills/retro/SKILL.md             第 9、10 项
+templates/                        SPEC、审查、自检、项目地图、接口约定
+templates/hooks/                  默认不启用的 hook 示例
+extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
 scripts/uninstall.sh
-scripts/lib.sh
 tests/test-install.sh
 ```
 
+`templates/features.json` 不要靠删条目变成全绿。这个约束来自 Anthropic 的长任务实验：<https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents>
+
 ## 官方依据
 
-下面是 2026-11-20 核对过的公开文档，不是初稿里的路径。
+2026-11-20 核对过的公开文档：
 
-- Codex 全局和项目 `AGENTS.md` 的发现顺序、`AGENTS.override.md`、默认 32 KiB 上限：<https://learn.chatgpt.com/docs/agent-configuration/agents-md>
-- Codex 全局规则与用户技能目录的分工：<https://learn.chatgpt.com/docs/customization/overview>
-- Codex 技能位置、符号链接、`$name` 和 `/skills`：<https://learn.chatgpt.com/docs/build-skills>
-- 同一天看到的 Codex 加载器源码仍把 `$CODEX_HOME/skills` 标为兼容路径，并另外读取 `$HOME/.agents/skills`：<https://github.com/openai/codex/blob/main/codex-rs/core-skills/src/loader.rs>
-- Claude Code 的 `CLAUDE.md`、`@` 导入，以及「读 CLAUDE.md 而不是 AGENTS.md」：<https://code.claude.com/docs/en/claude-md>
-- Claude Code 目录布局，以及项目 `AGENTS.md` 的另一种说法：<https://code.claude.com/docs/en/claude-directory>
-- Claude Code 个人技能目录 `~/.claude/skills/<name>/SKILL.md`、`/name`、符号链接目录和 frontmatter：<https://code.claude.com/docs/en/skills>
+- Codex 的 `AGENTS.md`、`AGENTS.override.md`、32 KiB：<https://learn.chatgpt.com/docs/agent-configuration/agents-md>
+- Codex 全局规则与技能目录：<https://learn.chatgpt.com/docs/customization/overview>
+- Codex 技能、`$name` 和 `/skills`：<https://learn.chatgpt.com/docs/build-skills>
+- Codex CLI 的 `--cd` 和 `--add-dir`：<https://developers.openai.com/codex/cli/reference>
+- Codex `writable_roots`：<https://developers.openai.com/codex/config-reference>
+- Codex hooks、rules、子 agent、斜杠命令和最佳实践：<https://developers.openai.com/codex/hooks>、<https://developers.openai.com/codex/rules>、<https://developers.openai.com/codex/subagents>、<https://developers.openai.com/codex/cli/slash-commands>、<https://developers.openai.com/codex/learn/best-practices>
+- 仍扫描 `$CODEX_HOME/skills` 的加载器：<https://github.com/openai/codex/blob/main/codex-rs/core-skills/src/loader.rs>
+- Claude Code 的 `CLAUDE.md` 和 `@` 导入：<https://code.claude.com/docs/en/claude-md>
+- Claude Code 目录：<https://code.claude.com/docs/en/claude-directory>
+- Claude Code skills：<https://code.claude.com/docs/en/skills>
+- Claude Code `--add-dir`：<https://code.claude.com/docs/en/cli-reference>、<https://code.claude.com/docs/en/large-codebases>
+- Claude Code hooks、权限、`/goal`、命令和最佳实践：<https://code.claude.com/docs/en/hooks>、<https://code.claude.com/docs/en/permissions>、<https://code.claude.com/docs/en/goal>、<https://code.claude.com/docs/en/commands>、<https://code.claude.com/docs/en/best-practices>
+- Cursor skills、rules、hooks：<https://cursor.com/docs/skills>、<https://cursor.com/docs/rules>、<https://cursor.com/docs/hooks>
+- ExecPlan 文章已归档，本仓库只保留里程碑、每步验收、决策日志和进度：<https://cookbook.openai.com/articles/codex_exec_plans>
+- 十条提示的来源：<https://x.com/Khazix0918/status/2122268349707219333>
 
-技能文件只用 Agent Skills 共通的 `name` 和 `description`。没有使用只在 Claude Code 里有效的 frontmatter 字段，避免别的加载器把它们当成非法字段。`description` 是一行，并短于旧版 Codex 文档里的 500 字限制。
-
-## 启发来源
-
-用法整理自数字生命卡兹克（@Khazix0918）2026-11-16 的公开帖：<https://x.com/Khazix0918/status/2122268349707219333>
-
-以下是 2026-11-20 读到的正文，原样摘录，没有改写。`XX` 是原帖里的占位。
-
-> 翻了一下最近两个月，我用Agent干活最爱说的几句Prompt：
->
-> 1. 从第一性原理出发，找到最本质原因，修复一下。
-> 2. 先问一些不清晰的问题，对齐我的喜好，然后再出3版方案。
-> 3.不要默认我提出的问题定义就是正确的。你先分析我真正想解决的底层需求，判断我有没有把症状误认为原因、把手段误认为目标。如果存在更值得解决的问题，直接指出来
-> 4. 不要只考虑这个改动产生的直接效果。继续推演它的二阶、三阶影响，尤其关注对其他模块、用户行为、系统复杂度和长期维护成本的潜在影响。
-> 5. 其他领域里有没有类似的方案，用跨领域的方式全面思考，找到最优解。
-> 6. 先假设你当前认为最合理的方案是错误的。站在最强反对者的角度，寻找能够推翻它的证据、反例和边界情况。然后重新评估方案，看看有没有更好的解法。
-> 7. 深入分析整个代码库的 Git 历史、关键 PR 和架构演变过程。找出哪些设计是有意为之，哪些是历史遗留，哪些是为了解决已经不存在的问题而引入的。识别可以安全移除的历史包袱。
-> 8. 假设明天有一个完全不了解项目、但是能力很强的工程师来接手。请评估他理解整个项目需要付出的认知成本，找出那些命名混乱、抽象过度、职责不清晰、需要大量上下文才能理解的代码，并提出简化方案。
-> 9. 全面分析最近XX天里的所有的PR，找出最慢的那几个，看看有没有导致卡顿、可以优化的地方。
-> 10. 全面复盘最近XX时间的 Bug、返工、回滚和重复修改。不要只统计发生了什么，要分析这些问题背后有没有共同的根因。把能够预防的共性问题沉淀成项目规则、自动化或者Skill，避免我们反复支付同样的成本。
-
-帖子下面的回复没有当作本仓库的要求。
+技能文件只用共通的 `name` 和 `description`。`description` 是一行，短于 500 字。
 
 ## 限制
 
-- 安装脚本在 Linux 的 bash 5.2 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME` 和仓库路径、重复安装、已有规则、同名 skill、卸载后保留原配置。没有在 macOS 上执行。脚本不依赖 `readlink -f`、`realpath` 或关联数组。
-- 测试不会把文件写进运行者的真实主目录，也会故意设置 `CODEX_HOME`，确认 `--home` 不会跟着它写出去。
-- 没有在本环境启动 Codex 或 Claude Code，因此没有观察它们是否实际加载了这些链接。路径和调用方式按上面的官方文档实现。
-- `AGENTS.override.md` 会让 Codex 忽略全局 `AGENTS.md`。
-- 全局说明和项目说明合在一起超过 Codex 的字节上限时，后面的内容会被截断。
-- 清单 `~/.agent-kit/manifest` 丢了之后，卸载不会猜测哪些链接该删。
+- 安装脚本在 Linux 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。没有在 macOS 上执行。
+- 没有在本环境启动 Codex、Claude Code 或 Cursor，所以没有观察它们是否实际加载这些链接。
+- `AGENTS.override.md` 会挡住全局 `AGENTS.md`。项目说明超过 Codex 的字节上限时，后面的内容会被截断。
+- 清单丢了之后，卸载不会猜测哪些链接该删。
+- Cursor 若同时读 `~/.agents/skills`、`~/.claude/skills` 和 `~/.cursor/skills`，同名 skill 可能列出多次。
+- Stop hook 在命令没配置或脚本出错时放行。Codex 前缀规则只匹配命令开头，挡不住所有 force push 写法。
+- spec-kit 除 Copilot 以外的 `--integration` 值没有逐个核实。`example-skills` 会装上一整组示例，没有看到只装 webapp-testing 的官方命令。superpowers 没有看到「只对当前仓库启用」的官方开关。
+- 上面的 X 帖是通过公开页面读的，不是通过本机的 X 接口。
 - 仓库里没有凭据、私人对话或某台机器专用的路径。

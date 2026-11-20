@@ -1,0 +1,44 @@
+# 示例，不是完整的安全闸门。
+# prefix_rule 只匹配参数列表的前缀。git push origin --force 中间隔了分支名，不会命中下面的规则。
+# 带变量、重定向或 $() 的脚本，Codex 不会拆开，规则也可能匹配不到。
+# 用 codex execpolicy check 自己试。规则格式可能变化：https://developers.openai.com/codex/rules
+
+prefix_rule(
+    pattern = ["git", "push", "--force"],
+    decision = "forbidden",
+    justification = "不要强推。需要改历史时先征得同意，再用普通推送。",
+    match = [
+        "git push --force",
+        "git push --force origin main",
+    ],
+    not_match = [
+        "git push",
+        "git push origin main",
+        "git status",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "push", "-f"],
+    decision = "forbidden",
+    justification = "不要用 -f 强推。",
+    match = [
+        "git push -f",
+        "git push -f origin",
+    ],
+    not_match = [
+        "git push origin",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "push", "--force-with-lease"],
+    decision = "forbidden",
+    justification = "不要用 --force-with-lease 强推，除非已经征得同意。",
+    match = [
+        "git push --force-with-lease",
+    ],
+    not_match = [
+        "git push",
+    ],
+)

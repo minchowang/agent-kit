@@ -35,6 +35,11 @@ usage() {
   --relink                   已有链接指向另一份带本工具标记的规则或 skill 时，改指当前仓库。
   --legacy-codex-skills      额外链接到 $CODEX_HOME/skills。当前 Codex 仍会扫描这里，
                              可能和 $HOME/.agents/skills 里的同名 skill 同时出现。
+  --cursor-skills            额外链接到 $HOME/.cursor/skills。Cursor 已经会读
+                             $HOME/.agents/skills，所以本机可能把同一个 skill 列多次。
+                             Cloud Agent 的技能同步只包含 ~/.cursor/skills。
+  --hooks-into DIR           把 templates/hooks 的示例复制到这个已存在的项目目录。
+                             默认不复制。已有文件不覆盖，符号链接目录不跟随。
   --dry-run                  只打印计划，不修改文件。
   -h, --help                 显示本说明。
 EOF
@@ -46,7 +51,9 @@ DO_IMPORT=0
 DO_BACKUP=0
 DO_RELINK=0
 DO_LEGACY=0
+DO_CURSOR=0
 DRY=0
+HOOKS_INTO=""
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -75,6 +82,15 @@ while [ $# -gt 0 ]; do
     --legacy-codex-skills)
       DO_LEGACY=1
       shift
+      ;;
+    --cursor-skills)
+      DO_CURSOR=1
+      shift
+      ;;
+    --hooks-into)
+      [ $# -ge 2 ] || die "--hooks-into 需要一个已存在的项目目录"
+      HOOKS_INTO=$2
+      shift 2
       ;;
     --dry-run)
       DRY=1
@@ -120,6 +136,14 @@ reject_special_path "HOME" "$HOME"
 reject_special_path "Codex 家目录" "$CODEX_HOME_DIR"
 reject_special_path "仓库" "$REPO_ROOT"
 
+if [ -n "$HOOKS_INTO" ]; then
+  [ -d "$HOOKS_INTO" ] || die "--hooks-into 不是已存在的目录：$HOOKS_INTO"
+  [ ! -L "$HOOKS_INTO" ] || die "拒绝跟随符号链接：$HOOKS_INTO"
+  HOOKS_INTO=$(abs_logical "$HOOKS_INTO")
+  [ "$HOOKS_INTO" != "/" ] || die "拒绝把 hook 示例复制到 /"
+  reject_special_path "hook 目标" "$HOOKS_INTO"
+fi
+
 SHARED=$REPO_ROOT/shared/AGENTS.md
 CLAUDE_FILE=$HOME/.claude/CLAUDE.md
 CLAUDE_RULES=$HOME/.claude/agent-kit/AGENTS.md
@@ -127,6 +151,7 @@ CODEX_AGENTS=$CODEX_HOME_DIR/AGENTS.md
 CODEX_SKILLS=$HOME/.agents/skills
 CLAUDE_SKILLS=$HOME/.claude/skills
 LEGACY_SKILLS=$CODEX_HOME_DIR/skills
+CURSOR_SKILLS=$HOME/.cursor/skills
 MANIFEST_DIR=$HOME/.agent-kit
 MANIFEST=$MANIFEST_DIR/manifest
 
@@ -333,6 +358,164 @@ preflight_claude_file() {
   esac
 }
 
+load_manifest_links() {
+  local kind dest expected
+  : > "$WORK/manifest-links"
+  [ -f "$MANIFEST" ] && [ ! -L "$MANIFEST" ] || return 0
+  header=$(head -n 1 "$MANIFEST" || true)
+  [ "$header" = "$MANIFEST_HEADER" ] || return 0
+  while IFS=$'\t' read -r kind dest expected; do
+    [ "$kind" = "link" ] || continue
+    [ -n "${dest:-}" ] || continue
+    printf '%s\t%s\n' "$dest" "${expected:-}" >> "$WORK/manifest-links"
+  done < "$MANIFEST"
+}
+
+manifest_expected_for() {
+  awk -F '\t' -v dest="$1" '$1 == dest { print $2; exit }' "$WORK/manifest-links"
+}
+
+managed_retired_link() {
+  local dest=$1
+  local name=$2
+  local target expected got
+  [ -L "$dest" ] || return 1
+  target=$(abs_from_link "$dest") || return 1
+  if [ "$target" != "/" ]; then
+    target=${target%/}
+  fi
+  expected=$(manifest_expected_for "$dest" || true)
+  if [ -n "$expected" ] && is_same_link "$dest" "$expected"; then
+    case $expected in
+      */skills/"$name") return 0 ;;
+    esac
+  fi
+  if is_same_link "$dest" "$REPO_ROOT/skills/$name"; then
+    return 0
+  fi
+  case $target in
+    */skills/"$name") ;;
+    *) return 1 ;;
+  esac
+  [ -f "$target/SKILL.md" ] || return 1
+  grep -q -F "$MARKER_SKILL" "$target/SKILL.md" || return 1
+  got=$(read_frontmatter_name "$target/SKILL.md") || return 1
+  [ "$got" = "$name" ]
+}
+
+preflight_retired() {
+  local root=$1
+  local prefix=$2
+  local name dest
+  [ -d "$root" ] || return 0
+  [ ! -L "$root" ] || return 0
+  for name in $RETIRED_SKILL_NAMES; do
+    dest=$root/$name
+    if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+      continue
+    fi
+    if managed_retired_link "$dest" "$name"; then
+      set_action "retire-$prefix-$name" retire
+      plan_line "移除本工具管理的旧链接：$dest"
+    else
+      warn "保留不是本工具管理的同名内容：$dest"
+    fi
+  done
+}
+
+apply_retired() {
+  local key=$1
+  local dest=$2
+  local name action
+  action=$(get_action "$key")
+  [ "$action" = "retire" ] || return 0
+  name=$(basename "$dest")
+  if [ -L "$dest" ] && managed_retired_link "$dest" "$name"; then
+    rm "$dest"
+    info "已移除本工具管理的旧链接：$dest"
+  else
+    die "旧链接在执行前变了，已停止：$dest"
+  fi
+}
+
+symlink_ancestor() {
+  local path=$1
+  local cur
+  cur=$(dirname "$path")
+  while [ "$cur" != "/" ] && [ "$cur" != "." ]; do
+    if [ -L "$cur" ]; then
+      return 0
+    fi
+    cur=$(dirname "$cur")
+  done
+  return 1
+}
+
+plan_hook_file() {
+  local src=$1
+  local dest=$2
+  [ -f "$src" ] || die "缺少示例：$src"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    plan_line "跳过已存在：$dest"
+    return 0
+  fi
+  if symlink_ancestor "$dest"; then
+    plan_line "跳过，上级是符号链接：$dest"
+    return 0
+  fi
+  plan_line "复制示例：$dest"
+}
+
+preflight_hooks() {
+  [ -n "$HOOKS_INTO" ] || return 0
+  plan_line "hook 示例目录：$HOOKS_INTO"
+  plan_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.claude/hooks/stop-verify.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.codex/hooks/stop-verify.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.cursor/hooks/stop-verify.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/claude/format-after-edit.sh" "$HOOKS_INTO/.claude/hooks/format-after-edit.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/claude/format.fragment.json" "$HOOKS_INTO/.claude/hooks/format.fragment.json"
+  plan_hook_file "$REPO_ROOT/templates/hooks/claude/settings.example.json" "$HOOKS_INTO/.claude/settings.json"
+  plan_hook_file "$REPO_ROOT/templates/hooks/codex/hooks.example.json" "$HOOKS_INTO/.codex/hooks.json"
+  plan_hook_file "$REPO_ROOT/templates/hooks/codex/rules/default.rules" "$HOOKS_INTO/.codex/rules/default.rules"
+  plan_hook_file "$REPO_ROOT/templates/hooks/cursor/hooks.example.json" "$HOOKS_INTO/.cursor/hooks.json"
+  plan_hook_file "$REPO_ROOT/templates/hooks/verify-command.example" "$HOOKS_INTO/.agent-kit/verify-command.example"
+}
+
+copy_hook_file() {
+  local src=$1
+  local dest=$2
+  local mode=$3
+  local parent
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    return 0
+  fi
+  if symlink_ancestor "$dest"; then
+    warn "跳过，上级是符号链接：$dest"
+    return 0
+  fi
+  parent=$(dirname "$dest")
+  mkdir -p "$parent"
+  cp "$src" "$dest"
+  if [ "$mode" = "exec" ]; then
+    chmod +x "$dest"
+  fi
+  info "已复制示例：$dest"
+}
+
+apply_hooks() {
+  [ -n "$HOOKS_INTO" ] || return 0
+  copy_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.claude/hooks/stop-verify.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.codex/hooks/stop-verify.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.cursor/hooks/stop-verify.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/claude/format-after-edit.sh" "$HOOKS_INTO/.claude/hooks/format-after-edit.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/claude/format.fragment.json" "$HOOKS_INTO/.claude/hooks/format.fragment.json" file
+  copy_hook_file "$REPO_ROOT/templates/hooks/claude/settings.example.json" "$HOOKS_INTO/.claude/settings.json" file
+  copy_hook_file "$REPO_ROOT/templates/hooks/codex/hooks.example.json" "$HOOKS_INTO/.codex/hooks.json" file
+  copy_hook_file "$REPO_ROOT/templates/hooks/codex/rules/default.rules" "$HOOKS_INTO/.codex/rules/default.rules" file
+  copy_hook_file "$REPO_ROOT/templates/hooks/cursor/hooks.example.json" "$HOOKS_INTO/.cursor/hooks.json" file
+  copy_hook_file "$REPO_ROOT/templates/hooks/verify-command.example" "$HOOKS_INTO/.agent-kit/verify-command.example" file
+}
+
 validate_skill() {
   local dir=$1
   local name file got
@@ -534,6 +717,7 @@ write_manifest() {
 
 validate_repo
 check_manifest_slot
+load_manifest_links
 
 info "仓库：$REPO_ROOT"
 info "HOME：$HOME"
@@ -557,6 +741,7 @@ else
     preflight_link claude-rules "$CLAUDE_RULES" "$SHARED" rules
   fi
   preflight_skills "$CLAUDE_SKILLS" claude-skill
+  preflight_retired "$CLAUDE_SKILLS" claude-skill
   preflight_claude_file
 fi
 
@@ -564,8 +749,12 @@ if unsafe_dir "$HOME/.agents"; then
   :
 else
   preflight_skills "$CODEX_SKILLS" codex-skill
+  preflight_retired "$CODEX_SKILLS" codex-skill
 fi
 
+if [ -d "$LEGACY_SKILLS" ] && [ ! -L "$LEGACY_SKILLS" ]; then
+  preflight_retired "$LEGACY_SKILLS" legacy-skill
+fi
 if [ "$DO_LEGACY" -eq 1 ]; then
   if unsafe_dir "$CODEX_HOME_DIR"; then
     :
@@ -573,6 +762,19 @@ if [ "$DO_LEGACY" -eq 1 ]; then
     preflight_skills "$LEGACY_SKILLS" legacy-skill
   fi
 fi
+
+if [ -d "$CURSOR_SKILLS" ] && [ ! -L "$CURSOR_SKILLS" ]; then
+  preflight_retired "$CURSOR_SKILLS" cursor-skill
+fi
+if [ "$DO_CURSOR" -eq 1 ]; then
+  if unsafe_dir "$HOME/.cursor"; then
+    :
+  else
+    preflight_skills "$CURSOR_SKILLS" cursor-skill
+  fi
+fi
+
+preflight_hooks
 
 if [ -s "$WORK/conflicts" ]; then
   printf '%s\n' "存在冲突，没有修改任何文件：" >&2
@@ -599,19 +801,35 @@ CREATED=$PREV_CREATED
 
 apply_link codex-agents "$CODEX_AGENTS" "$SHARED"
 apply_link claude-rules "$CLAUDE_RULES" "$SHARED"
+for name in $RETIRED_SKILL_NAMES; do
+  apply_retired "retire-codex-skill-$name" "$CODEX_SKILLS/$name"
+  apply_retired "retire-claude-skill-$name" "$CLAUDE_SKILLS/$name"
+  apply_retired "retire-legacy-skill-$name" "$LEGACY_SKILLS/$name"
+  apply_retired "retire-cursor-skill-$name" "$CURSOR_SKILLS/$name"
+done
 for name in $SKILL_NAMES; do
   apply_link "codex-skill-$name" "$CODEX_SKILLS/$name" "$REPO_ROOT/skills/$name"
   apply_link "claude-skill-$name" "$CLAUDE_SKILLS/$name" "$REPO_ROOT/skills/$name"
   if [ "$DO_LEGACY" -eq 1 ]; then
     apply_link "legacy-skill-$name" "$LEGACY_SKILLS/$name" "$REPO_ROOT/skills/$name"
   fi
+  if [ "$DO_CURSOR" -eq 1 ]; then
+    apply_link "cursor-skill-$name" "$CURSOR_SKILLS/$name" "$REPO_ROOT/skills/$name"
+  fi
 done
 apply_claude
+apply_hooks
 write_manifest
 
-info "完成。规则正文跟着仓库走，更新内容时在仓库里执行 git pull。"
+info "完成。规则正文跟着仓库走，更新内容时在仓库里执行 git pull。增加或改名 skill 后要重新运行本脚本。"
 if [ "$DO_LEGACY" -eq 1 ]; then
   warn "已额外链接到 $LEGACY_SKILLS。当前 Codex 同时扫描这里和 $CODEX_SKILLS，同名 skill 可能出现两次。"
+fi
+if [ "$DO_CURSOR" -eq 1 ]; then
+  warn "已额外链接到 $CURSOR_SKILLS。Cursor 也会读取 $CODEX_SKILLS 和 $CLAUDE_SKILLS，同名 skill 可能出现多次。"
+fi
+if [ -n "$HOOKS_INTO" ]; then
+  info "hook 示例已按计划复制到 $HOOKS_INTO。未配置验证命令时 Stop hook 会放行。卸载不会删除这些副本。"
 fi
 if [ -f "$CODEX_HOME_DIR/AGENTS.override.md" ] && [ -s "$CODEX_HOME_DIR/AGENTS.override.md" ]; then
   warn "发现 $CODEX_HOME_DIR/AGENTS.override.md。Codex 会用它替换全局 AGENTS.md，本次安装的全局规则要等你移走或清空该文件后才生效。本工具没有修改它。"
