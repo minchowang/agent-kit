@@ -1,0 +1,16 @@
+{
+  "description": "agent-kit 示例。验证命令未配置时不拦截。",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "HOOK_DIALECT=codex bash \"$(git rev-parse --show-toplevel)/.codex/hooks/stop-verify.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
