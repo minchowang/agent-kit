@@ -175,14 +175,20 @@ grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则�
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
   fail "根 AGENTS.md 含有用户规则标记，可能被误装成全局规则"
 fi
-for item in options spec check-spec review-spec recon cross redteam history handover retro; do
+for item in options spec check-spec review-spec recon deliver cross redteam history handover retro; do
   grep -q "$item" "$ROOT/README.md" || fail "README 没有提到 $item"
 done
 [ ! -d "$ROOT/skills/plan" ] || fail "不应再保留会盖住 /plan 的 skill"
 grep -q 'check-spec' "$ROOT/shared/AGENTS.md" || fail "共享规则没有改用 check-spec"
 grep -q '1500' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diff 体量闸门"
-grep -q '一次只改一个仓库' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少跨仓库纪律"
+grep -q '一个交付负责人' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少交付负责人"
 grep -q '接口约定' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少接口约定"
+if grep -R -n '一次只改一个仓库' "$ROOT/shared" "$ROOT/README.md" "$ROOT/templates" "$ROOT/skills"; then
+  fail "仍要求一次只改一个仓库"
+fi
+if grep -R -n '确认前不改' "$ROOT/README.md" "$ROOT/templates" "$ROOT/skills" "$ROOT/shared"; then
+  fail "仍要求确认前不能改"
+fi
 if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
   fail "共享规则不应使用 IMPORTANT"
 fi
@@ -190,9 +196,13 @@ grep -q '瘦身' "$ROOT/skills/retro/SKILL.md" || fail "retro 缺少规则瘦身
 grep -q 'REVIEW.md' "$ROOT/skills/review-spec/SKILL.md" || fail "review-spec 没有引用 REVIEW.md"
 grep -q 'verification-before-completion' "$ROOT/skills/check-spec/SKILL.md" || fail "check-spec 没有注明来源"
 grep -q '未修改文件' "$ROOT/skills/recon/SKILL.md" || fail "recon 没有写明不改文件"
-for item in project-map.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md; do
+for item in project-map.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md; do
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
+grep -q '业务层' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有业务层"
+grep -q '仓库层' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有仓库层"
+grep -q '跨仓库收口' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有跨仓库收口"
+grep -q '示例' "$ROOT/README.md" || fail "README 缺少标为示例的用法"
 grep -q 'SUPERPOWERS_DISABLE_TELEMETRY' "$ROOT/extras.md" || fail "extras 没有写遥测开关"
 grep -q 'uv tool install specify-cli' "$ROOT/extras.md" || fail "extras 没有写已核实的 spec-kit 命令"
 grep -q 'example-skills@anthropic-agent-skills' "$ROOT/extras.md" || fail "extras 没有写已核实的 webapp-testing 安装方式"
@@ -247,6 +257,7 @@ assert_symlink "$home/.codex/AGENTS.md" "$shared"
 assert_symlink "$home/.claude/agent-kit/AGENTS.md" "$shared"
 assert_symlink "$home/.agents/skills/options" "$repo_phys/skills/options"
 assert_symlink "$home/.agents/skills/recon" "$repo_phys/skills/recon"
+assert_symlink "$home/.agents/skills/deliver" "$repo_phys/skills/deliver"
 assert_symlink "$home/.claude/skills/spec" "$repo_phys/skills/spec"
 assert_symlink "$home/.claude/skills/check-spec" "$repo_phys/skills/check-spec"
 assert_symlink "$home/.claude/skills/review-spec" "$repo_phys/skills/review-spec"

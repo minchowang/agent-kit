@@ -6,7 +6,7 @@
 
 - 根目录 `AGENTS.md` 和 `CLAUDE.md`：维护这个仓库时给 Codex 和 Claude Code 看。
 - `shared/AGENTS.md`：用户全局规则。开头是执行纪律，后面的根因、问题定义和多阶影响按需使用。
-- `skills/`：options、spec、check-spec、review-spec、recon、cross、redteam、history、handover、retro。按需调用，不写进全局规则正文。
+- `skills/`：options、spec、check-spec、review-spec、recon、deliver、cross、redteam、history、handover、retro。按需调用，不写进全局规则正文。
 - `templates/`：项目可以复制的 SPEC、计划和说明骨架。安装脚本默认不复制。
 - `templates/hooks/`：hook 示例。默认不安装，只有 `--hooks-into` 或用户自己复制时才进入项目。
 
