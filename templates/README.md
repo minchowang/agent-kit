@@ -16,6 +16,8 @@
 | `REVIEW.md` | 项目审查标准 |
 | `self-verify.md` | 后端、浏览器、模拟器自检 |
 | `project-map.md` | 单个仓库的只读摸底 |
+| `index.md` | 可复用的短索引，带适用版本和过期条件 |
+| `delivery.md` | 一次交付的三层审查和证据 |
 | `cross-repo-contract.md` | 跨仓库接口约定 |
 | `workspace-AGENTS.md` | 多仓库总目录的协作说明，放进去时改名为 `AGENTS.md` |
 | `hooks/` | 默认不启用的 hook 示例 |

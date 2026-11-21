@@ -32,7 +32,7 @@ ls -l "$HOME/.claude/skills"
 
 前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex 读 `$HOME/.agents/skills`。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。Cursor 也会读 `$HOME/.agents/skills`，本地一般不必再加 `--cursor-skills`。
 
-在工具里再确认一次：Codex 运行 `/skills`，应能看到 `options`、`spec`、`check-spec`、`review-spec`、`recon`。Claude Code 输入 `/spec` 应出现本工具的描述，而不是一个不存在的命令。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
+在工具里再确认一次：Codex 运行 `/skills`，应能看到 `options`、`spec`、`check-spec`、`review-spec`、`recon`、`deliver`。Claude Code 输入 `/spec` 应出现本工具的描述，而不是一个不存在的命令。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
 
 卸载：
 
@@ -56,26 +56,37 @@ ls -l "$HOME/.claude/skills"
 
 ## 复杂任务
 
-1. 用 spec 写 `SPEC.md`：目标、范围内、范围外、输入到输出的验收标准、每条怎么验证。没写完不实现。
+用户只给一句业务需求时，用 deliver，不必自己走下面的步骤。下面是想点名步骤时的顺序。
+
+1. 验收还看不清时，用 spec 写 `SPEC.md`。已经能观察的完成标准不必再写一份。
 2. 能写成测试的验收，先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
-3. 用工具自带的 `/plan` 看一遍计划。这是计划模式，不是本仓库的 options。只有做法之间真有取舍时才用 options，给出三套方案。
-4. 小步改。单次 diff 大约超过 1500 行，或跨很多模块时，先拆开。
+3. 只有做法之间真有取舍时才用 options。`/plan` 是工具自带的计划模式。
+4. 改动大时按业务切片拆。大约 1500 行只是提醒，不是硬阈值。
 5. 用 Codex 的 `/goal`，或本仓库可选的 Stop hook，按验收命令循环。Claude Code 的 `/goal` 是另一个模型看对话，它不代替实际跑命令。
-6. 用 review-spec：没看过实现的新上下文只对照 SPEC。Claude 写的交给 Codex 的 `/review`，Codex 写的交给 Claude 的 `/code-review`。
+6. 仓库层用 review-spec。业务层和跨仓库收口由 deliver 一起写。做不到独立审查就标明，不要换成用户手工搬上下文。
 7. 用 retro 看返工。同一类问题第二次出现，优先写成 lint、测试或 CI。
 
 ## 多项目联合开发
 
-不熟悉的几个仓库先用 recon。它只读，给每个仓库一份项目地图：怎么启动、怎么测试、主要模块、API、消息、数据表和风险。再给一份跨项目的依赖和调用关系。没读到的写「没有看到」，不确定的列成问题，不猜测，也不改仓库文件。
+一次对话一个交付负责人。用户不用按仓库开会话，也不用在会话之间传上下文。负责人自己找仓库，按需用 worktree，改接口时先更新约定，再改提供方和调用方。
 
-确认地图之后：
+不熟悉的仓库用 recon，只读。已有短索引且未过期时不要全库重扫。地图和接口约定分别用 `templates/project-map.md`、`templates/index.md` 和 `templates/cross-repo-contract.md`。会改变业务结果、代码又推不出的选择才问用户。
 
-1. 在总目录写跨项目 `SPEC.md` 和 `templates/cross-repo-contract.md` 那种接口约定，写明字段、错误码、版本兼容和发布顺序。
-2. 等用户确认。确认前不改接口。
-3. 按仓库拆开。一次只改一个仓库，一个仓库一个会话、worktree 或分支。先改接口提供方，再改调用方。每一步只跑那个仓库自己的测试。
-4. 跨仓库一起看结果时，用项目里已有的 compose 或同等端到端命令。仓库里没有这条命令就写成未验证，不要现编一个。
-5. 用另一个模型对照 SPEC 和 `REVIEW.md` 审查。review-spec 不能自己切换到另一个产品。
-6. 确认过的地图再沉淀进各仓库的 `AGENTS.md`，只留验证命令、坑和仓库里看不出来的决定。这一步已经不是 recon。
+实现展开前，先在安全的测试环境跑最小的一条真实链路。各仓库测试通过不等于做完。三层审查记在 `templates/delivery.md`：
+
+1. 业务层按可验收的切片写原行为、新行为、范围外、仓库和 PR、风险、验收例子和证据。
+2. 仓库层写每个 PR 的实现、安全、测试、可维护性，回链切片和依赖，并说明能否单独合并或发布。
+3. 跨仓库收口写字段、状态、权限、错误语义、共享数据、版本兼容、迁移和发布顺序、回滚或前向修复，以及这次提交组合下的真实联调。
+
+审查发现要修的就修，修完重跑受影响的链路，再核对那条发现。关键链路没跑通只能是 partial 或 blocked。不自动合并，也不部署。
+
+### 示例
+
+下面这条不是本仓库的功能，只说明从一句话到交付怎么用。
+
+> 用户下单后，订单状态要能在管理后台看到；支付失败要能重试一次。你自己找该改的仓库。
+
+新开一个会话，只发这句话。负责人用 deliver：读或建立短索引，用几句回执说明业务理解、边界、关键验收和待决，然后自己定切片。在测试环境跑通「下单 → 支付失败 → 重试一次 → 后台看得到状态」。三层审查和证据交给用户。用户第一次看的是这条业务是否成立，不是中途每个仓库的 diff。之后如果要改退款规则，那是另一次范围。
 
 Claude Code 加多目录，2026-11-20 核对过 [CLI reference](https://code.claude.com/docs/en/cli-reference) 和 [large codebases](https://code.claude.com/docs/en/large-codebases)：
 
@@ -128,7 +139,7 @@ codex --add-dir ../web --add-dir ../contracts
 | 9 | 最慢的 PR 和数据缺口 | `retro` | 没有时间戳就不编时长 |
 | 10 | 返工共因 | `retro` | 样本不够不能上升成规律 |
 
-另外四个按需 skill：`spec` 写验收，`check-spec` 按验收取证，`review-spec` 对照规格审 diff，`recon` 只读摸底多个仓库。验收取证不要占用 Claude Code 自带的 `/verify`。
+另外五个按需 skill：`deliver` 负责一次业务交付，`spec` 写验收，`check-spec` 按验收取证，`review-spec` 做仓库层审查，`recon` 只读摸底。验收取证不要占用 Claude Code 自带的 `/verify`。
 
 ## 权限底线
 
@@ -144,14 +155,14 @@ codex --add-dir ../web --add-dir ../contracts
 - 像跟同事说话：说做什么、做到什么程度、怎样验证，不必先搭很多脚手架。Boris Cherny：<https://x.com/bcherny/status/2107565388250874193>
 - 同一类问题第二次出现，写成 lint、测试或 CI，而不是再修一次。团队自己的审查标准写成 REVIEW.md。Boris Cherny：<https://x.com/bcherny/status/2077460395279692197>
 - 把假设写出来。不要顺手改无关注释和代码，做完看有没有多余抽象和死代码。重要代码要有人看着。Andrej Karpathy：<https://x.com/karpathy/status/2015883857489522876>
-- diff 大约超过 1500 行就拆开再审。这是经验，不是硬性上限。Mitchell Hashimoto：<https://x.com/mitchellh/status/2066645959539556852>
+- diff 大约超过 1500 行就考虑拆开再审。这是提醒，不是硬阈值，也不按文件机械拆。Mitchell Hashimoto：<https://x.com/mitchellh/status/2066645959539556852>
 - 瓶颈会从写代码移到证明写对了。验收要分层，不要只靠一句「应该好了」。Addy Osmani：<https://x.com/addyosmani/status/2111604705340326393>
 - `--dangerously-skip-permissions` 会把本该拦住的破坏命令放过去。Simon Willison：<https://x.com/simonw/status/1998447540916936947>
 
 还有两处没有收成一条规则：
 
 - 先计划，还是先粗做一版。Claude Code 和 Codex 都有计划模式；Boris Cherny 提醒不要过度搭脚手架。Mitchell Hashimoto 的做法是先宽松实现，diff 太大再拆。本仓库的默认是：小任务直接做；会影响结果的歧义先问或写 SPEC；真有取舍再用 options。
-- agent 集群是否被说得过热。Karpathy 认为集群的说法超过了现状，重要代码仍要人看。Boris Cherny 把多 agent 的动态流程当作长任务的一种做法。本仓库不默认开一群 agent。跨仓库是一个仓库一个会话。
+- agent 集群是否被说得过热。Karpathy 认为集群的说法超过了现状，重要代码仍要人看。Boris Cherny 把多 agent 的动态流程当作长任务的一种做法。本仓库不默认开一群互不相干的 agent。跨仓库由同一个交付负责人协调，需要时再在内部用子任务或 worktree。
 
 写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 spec、check-spec 和 review-spec：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
 
@@ -216,12 +227,13 @@ skills/spec/SKILL.md              先写 SPEC
 skills/check-spec/SKILL.md        按验收取证
 skills/review-spec/SKILL.md       对照 SPEC 审 diff
 skills/recon/SKILL.md             多仓库只读摸底
+skills/deliver/SKILL.md           一句业务需求的交付负责人
 skills/cross/SKILL.md             第 5 项
 skills/redteam/SKILL.md           第 6 项
 skills/history/SKILL.md           第 7 项
 skills/handover/SKILL.md          第 8 项
 skills/retro/SKILL.md             第 9、10 项
-templates/                        SPEC、审查、自检、项目地图、接口约定
+templates/                        SPEC、审查、自检、短索引、三层交付、接口约定
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh

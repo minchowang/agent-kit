@@ -9,7 +9,7 @@ MARKER_SKILL='agent-kit:skill'
 MARKER_BEGIN='<!-- agent-kit:begin -->'
 MARKER_END='<!-- agent-kit:end -->'
 MANIFEST_HEADER='agent-kit-manifest-v1'
-SKILL_NAMES='options spec check-spec review-spec recon cross redteam history handover retro'
+SKILL_NAMES='options spec check-spec review-spec recon deliver cross redteam history handover retro'
 RETIRED_SKILL_NAMES='plan'
 
 die() {
