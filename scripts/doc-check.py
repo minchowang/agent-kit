@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
-"""检查交付文档里机械可查的问题。用法：python3 scripts/doc-check.py <文件>...，有问题时退出码为 1。"""
+"""检查交付文档里机械可查的问题，有问题时退出码为 1。
+
+用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
+目录只检查其中的 SURVEY.md、DESIGN.md 和 delivery.md。
+"""
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 
 CJK = "一-鿿"
 RULES = [
@@ -17,6 +26,28 @@ RULES = [
 CONTRAST = re.compile(r"不是[^。；，,\n]{1,20}?而是")
 BOLD_COLON = re.compile(r"^\s*(?:[-*]\s*)?\*\*[^*\n]+\*\*\s*[：:]")
 EMPTY_SECTION = re.compile(r"^(无|暂无|不涉及|N/A)[。.]?$")
+IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
+MARK = re.compile(r":\s*([^:【\n]+?)\s*【(增|改|复用)】")
+STATES = {"增", "改", "复用"}
+
+# 每种文档允许的章节：(标题, 是否必选)，按出现顺序排列。
+STRUCTURE = {
+    "DESIGN.md": {
+        ("", 2): [("结论", 1), ("背景", 1), ("名词解释", 0), ("目标", 1), ("影响范围", 1),
+                  ("待决策", 0), ("方案", 1), ("排期", 0)],
+        ("方案", 3): [("整体改动", 1), ("每个仓库的改动|改动", 1), ("接口、存储与数据口径", 0),
+                      ("容量、成本与稳定性", 0), ("安全与合规", 0), ("联调", 0),
+                      ("上线、观测与回滚", 0), ("风险", 0)],
+    },
+    "SURVEY.md": {
+        ("", 2): [("结论", 1), ("目标与线索", 1), ("现状怎么跑", 1), ("仓库", 1), ("对外接口", 0),
+                  ("依赖关系", 0), ("待确认问题", 0), ("建议范围", 1), ("验收样例", 1)],
+    },
+    "delivery.md": {
+        ("", 2): [("结论", 1), ("业务层", 1), ("仓库层", 0), ("跨仓库收口", 0), ("证据", 1),
+                  ("失败与修复", 0), ("未验证与风险", 0)],
+    },
+}
 
 
 def strip_code(lines):
@@ -30,17 +61,164 @@ def strip_code(lines):
     return out
 
 
-def check(path):
+def headings(lines):
+    out = []
+    for no, line in enumerate(lines, 1):
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*$", line)
+        if m:
+            out.append((no, len(m.group(1)), m.group(2)))
+    return out
+
+
+def check_order(found, items, allowed, where):
+    pos = -1
+    seen = set()
+    for no, text in items:
+        idx = next((i for i, (name, _) in enumerate(allowed) if re.fullmatch(name, text)), None)
+        if idx is None:
+            found.append((no, "模板外章节", f"{where}{text}"))
+            continue
+        if idx < pos:
+            found.append((no, "章节顺序", f"{where}{text}"))
+        pos = max(pos, idx)
+        seen.add(idx)
+    for i, (name, required) in enumerate(allowed):
+        if required and i not in seen:
+            found.append((0, "缺少章节", f"{where}{name.split('|')[0]}"))
+
+
+def check_structure(found, kind, lines):
+    hs = headings(lines)
+    if sum(1 for _, level, _ in hs if level == 1) != 1:
+        found.append((0, "标题", "需要且只需要一个一级标题"))
+    for (parent, level), allowed in STRUCTURE[kind].items():
+        if not parent:
+            items = [(no, text) for no, lv, text in hs if lv == level]
+            check_order(found, items, allowed, "")
+            continue
+        inside, items = False, []
+        for no, lv, text in hs:
+            if lv == level - 1:
+                inside = text == parent
+            elif inside and lv == level:
+                items.append((no, text))
+        if any(text == parent for _, lv, text in hs if lv == level - 1):
+            check_order(found, items, allowed, f"{parent} / ")
+
+
+def section(lines, title, level=2):
+    start = None
+    for i, line in enumerate(lines):
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*$", line)
+        if m and start is None and len(m.group(1)) == level and m.group(2) == title:
+            start = i + 1
+        elif m and start is not None and len(m.group(1)) <= level:
+            return lines[start:i]
+    return lines[start:] if start is not None else []
+
+
+def table_after(raw, label):
+    for i, line in enumerate(raw):
+        if line.strip().startswith(label):
+            rows = []
+            for row in raw[i + 1:]:
+                if row.strip().startswith("|"):
+                    rows.append([c.strip() for c in row.strip().strip("|").split("|")])
+                elif rows:
+                    break
+            if len(rows) >= 2:
+                return rows[0], rows[2:]
+            return None
+    return None
+
+
+def clean_name(text):
+    return re.sub(r"[`*]", "", text).strip()
+
+
+def check_design(found, raw, lines, folder):
+    for no, line in enumerate(section(lines, "目标"), 1):
+        if line.lstrip().startswith("- 当") and ("判定方式" not in line or "验证" not in line):
+            found.append((0, "验收不完整", line.strip()[:40]))
+    inventory = table_after(raw, "接口清单")
+    names = {}
+    if inventory:
+        header, rows = inventory
+        col = header.index("状态") if "状态" in header else None
+        for row in rows:
+            name = clean_name(row[0]) if row else ""
+            state = row[col] if col is not None and col < len(row) else ""
+            if state not in STATES:
+                found.append((0, "接口状态", f"{name}：{state}"))
+            names[name] = state
+    sources = ["\n".join(raw)]
+    diagrams = os.path.join(folder, "diagrams")
+    if os.path.isdir(diagrams):
+        for name in sorted(os.listdir(diagrams)):
+            if name.endswith(".mmd"):
+                sources.append(open(os.path.join(diagrams, name), encoding="utf-8").read())
+    for text in sources:
+        for m in MARK.finditer(text):
+            name, state = clean_name(m.group(1)), m.group(2)
+            if not names:
+                found.append((0, "缺接口清单", f"图上标了 {name}【{state}】"))
+                break
+            hit = next((k for k in names if k and (k in name or name in k)), None)
+            if hit is None:
+                found.append((0, "图与清单不一致", f"{name} 不在接口清单"))
+            elif names[hit] != state:
+                found.append((0, "图与清单不一致", f"{name} 图上是{state}，清单是{names[hit]}"))
+
+
+def check_images(found, raw, folder):
+    for no, line in enumerate(raw, 1):
+        for target in IMAGE.findall(line):
+            if re.match(r"^[a-z]+://", target):
+                continue
+            if not os.path.exists(os.path.join(folder, target)):
+                found.append((no, "图片不存在", target))
+
+
+HINTS = {
+    "autocorrect": "中英文排版检查需要 autocorrect：brew install autocorrect，或 npm install -g autocorrect-node",
+    "mmdc": "Mermaid 语法检查需要 mmdc：npm install -g @mermaid-js/mermaid-cli",
+}
+MISSING = set()
+
+
+def external(found, path, folder):
+    for tool in HINTS:
+        if not shutil.which(tool):
+            MISSING.add(tool)
+    if shutil.which("autocorrect"):
+        r = subprocess.run(["autocorrect", "--lint", path], capture_output=True, text=True)
+        if r.returncode != 0:
+            first = (r.stdout or r.stderr).strip().splitlines()[:3]
+            found.append((0, "中英文排版", " ".join(first)[:120]))
+    diagrams = os.path.join(folder, "diagrams")
+    if shutil.which("mmdc") and os.path.isdir(diagrams):
+        for name in sorted(os.listdir(diagrams)):
+            if not name.endswith(".mmd"):
+                continue
+            with tempfile.TemporaryDirectory() as tmp:
+                r = subprocess.run(["mmdc", "-q", "-i", os.path.join(diagrams, name), "-o", os.path.join(tmp, "out.svg")],
+                                   capture_output=True, text=True)
+            if r.returncode != 0:
+                found.append((0, "Mermaid 语法", name))
+
+
+def check(path, use_external=True):
     raw = open(path, encoding="utf-8").read().splitlines()
     lines = strip_code(raw)
+    folder = os.path.dirname(os.path.abspath(path))
+    kind = os.path.basename(path)
     found = []
     for no, line in enumerate(lines, 1):
         for name, pattern in RULES:
             m = pattern.search(line)
             if m:
                 found.append((no, name, m.group(0)))
-    text = "\n".join(lines)
-    contrast = CONTRAST.findall(text)
+    contrast = CONTRAST.findall("\n".join(lines))
     if len(contrast) > 2:
         found.append((0, "不是X而是Y", f"出现 {len(contrast)} 次"))
     bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
@@ -55,18 +233,50 @@ def check(path):
             rest = [l.strip() for l in lines[no:] if l.strip()]
             if rest and EMPTY_SECTION.match(rest[0]):
                 found.append((no, "空章节", line.strip()))
+    if kind in STRUCTURE:
+        check_structure(found, kind, lines)
+    if kind == "DESIGN.md":
+        check_design(found, raw, lines, folder)
+    check_images(found, raw, folder)
+    if use_external:
+        external(found, path, folder)
     return found
 
 
-def main(paths):
-    if not paths:
-        print("用法：python3 scripts/doc-check.py <文件>...", file=sys.stderr)
+def collect(args, recent):
+    files = []
+    for arg in args:
+        if os.path.isdir(arg):
+            for root, _, names in os.walk(arg):
+                files += [os.path.join(root, n) for n in sorted(names) if n in STRUCTURE]
+        else:
+            files.append(arg)
+    if recent:
+        cutoff = time.time() - recent * 60
+        files = [f for f in files if os.path.getmtime(f) >= cutoff]
+    return files
+
+
+def main(argv):
+    recent, use_external, args = 0, True, []
+    it = iter(argv)
+    for arg in it:
+        if arg == "--recent":
+            recent = int(next(it, "0"))
+        elif arg == "--no-external":
+            use_external = False
+        else:
+            args.append(arg)
+    if not args:
+        print(__doc__.strip(), file=sys.stderr)
         return 2
     bad = 0
-    for path in paths:
-        for no, name, frag in check(path):
+    for path in collect(args, recent):
+        for no, name, frag in check(path, use_external):
             bad += 1
             print(f"{path}:{no}: [{name}] {frag}")
+    for tool in sorted(MISSING):
+        print(f"提示：没有安装 {tool}，已跳过。{HINTS[tool]}", file=sys.stderr)
     if bad:
         print(f"doc-check：{bad} 处问题", file=sys.stderr)
         return 1
