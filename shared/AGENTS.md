@@ -34,13 +34,13 @@
 
 ## 何时才用 skill
 
-用户只给业务结果、没点名仓库时，用 deliver 负责这一次交付。它默认一路做到首次人工验收，用户不必点名，也不必逐步确认。范围清楚的小任务不用 deliver。
+用户只给业务结果、没点名仓库时，用 dev 负责这一次交付。它默认一路做到首次人工验收，用户不必点名，也不必逐步确认。范围清楚的小任务不用 dev。
 
-用户要一步步来时，按阶段用：deliver-recon 只读摸底，deliver-design 写技术方案和验收，deliver-plan 拆切片和任务，deliver-build 开发，deliver-review 对照方案审 diff，deliver-verify 取证和联调验收。每个阶段跑完就停，由用户决定下一步。做法之间有真实取舍时用 options。跨领域类比用 cross。方案成形后要找最强反方，用 redteam。判断设计是有意还是历史包袱，用 history。评估接手成本，用 handover。看近期真实 PR 和返工，用 retro。外部 skill 只提供做法，不改变这次的范围和验收，也不要和这里同一职责的 skill 各做一遍。
+其余命令只能手动调用：dev-explore 摸底，dev-design 写技术方案，dev-review 多 agent 交叉评审方案或代码，dev-plan 拆切片和任务，dev-build 开发，dev-verify 联调验收，dev-options 对比做法和找最强反方，dev-audit 看历史包袱和接手成本，dev-retro 复盘，dev-rca 排障报告，dev-runbook 运维手册。也可以写成 `/dev 方案`、`/dev review` 这样的动作，由 dev 路由。外部 skill 只提供做法，不改变这次的范围和验收，也不要和这里同一职责的 skill 各做一遍。
 
-Codex 用 `$deliver`、`$deliver-recon`、`$deliver-design`、`$deliver-plan`、`$deliver-build`、`$deliver-review`、`$deliver-verify`、`$options`、`$cross`、`$redteam`、`$history`、`$handover`、`$retro`，或 `/skills`。Claude Code 和 Cursor 用同名的 `/` 命令。也可以直接说各 skill 描述里的触发语。
+Codex 用 `$dev` 或 `$dev-design` 这样的写法，或 `/skills`。Claude Code 和 Cursor 用同名的 `/` 命令。
 
-Claude Code 和 Codex 的 `/plan` 是它们自带的计划模式。验收取证不要占用 Claude Code 自带的 `/verify`，那是另一件事；本工具的对应 skill 是 deliver-verify。
+Claude Code 和 Codex 的 `/plan` 是它们自带的计划模式。验收取证不要占用 Claude Code 自带的 `/verify`，那是另一件事；本工具的对应 skill 是 dev-verify。
 
 ## 证据
 

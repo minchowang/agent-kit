@@ -13,7 +13,7 @@ Skills 会从这些目录加载：
 
 另外还会为了兼容读取 `.claude/skills/`、`.codex/skills/`、`~/.claude/skills/`、`~/.codex/skills/`。因此默认安装已经放进 `~/.agents/skills/` 和 `~/.claude/skills/` 的 skill，在本机 Cursor 里可能各出现一次。`--cursor-skills` 会再链到 `~/.cursor/skills/`，本机可能再多一次。Cloud Agent 的技能同步只包含 `~/.cursor/skills/`，不复制 `~/.agents/skills/`。
 
-在对话里用 `/` 加上 skill 名调用，例如 `/options`。这和 Claude Code 一样。不要用名为 `plan` 或 `verify` 的 skill 去盖住别的工具里的内置命令。
+在对话里用 `/` 加上 skill 名调用，例如 `/dev-design`。这和 Claude Code 一样。不要用名为 `plan` 或 `verify` 的 skill 去盖住别的工具里的内置命令。
 
 Cursor 有子 Agent。对照方案审查时，要明确要求新开一个没看过实现的子 Agent。
 

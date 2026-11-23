@@ -1,6 +1,6 @@
 # agent-kit
 
-先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `deliver` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、拆解、开发、审查、联调验收六个阶段一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
+先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `dev` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、拆解、开发、审查、联调验收六个阶段一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
@@ -21,7 +21,7 @@ git pull
 
 只改规则或 skill 的文字时，`git pull` 就够，链接指向仓库文件。增加或改名 skill 之后要再跑一次安装脚本。目标已经正确时，它不会改文件。
 
-从旧版本升级时，`recon`、`spec`、`check-spec`、`review-spec` 已经并进 `deliver-*`：`recon` 成了 `deliver-recon`，`spec` 并进 `deliver-design` 的目标与验收，`review-spec` 成了 `deliver-review`，`check-spec` 成了 `deliver-verify`。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
+从旧版本升级时，命令已经统一成 `dev` 加上 `dev-*`：`deliver` 成了 `dev`，`deliver-recon` 和更早的 `recon` 成了 `dev-explore`，其余 `deliver-*` 改成同名的 `dev-*`；`spec` 并进 `dev-design`，`review-spec` 并进 `dev-review`，`check-spec` 并进 `dev-verify`；`options`、`cross`、`redteam` 合成 `dev-options`，`history`、`handover` 合成 `dev-audit`，`retro` 成了 `dev-retro`。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
 
 确认 Codex、Claude Code 和 Cursor 能看到同一套内容：
 
@@ -34,7 +34,7 @@ ls -l "$HOME/.claude/skills"
 
 前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex 读 `$HOME/.agents/skills`。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。Cursor 也会读 `$HOME/.agents/skills`，本地一般不必再加 `--cursor-skills`。
 
-在工具里再确认一次：Codex 运行 `/skills`，应能看到 `deliver`、`deliver-recon`、`deliver-design`、`deliver-plan`、`deliver-build`、`deliver-review`、`deliver-verify` 和 `options`。Claude Code 输入 `/deliver` 应列出这七个同前缀的命令，而不是一个不存在的命令。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
+在工具里再确认一次：Claude Code 输入 `/dev` 应列出 `dev` 和十一个 `dev-*` 命令；Codex 运行 `/skills` 应能看到同样的名字。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
 
 卸载：
 
@@ -58,42 +58,66 @@ ls -l "$HOME/.claude/skills"
 
 ## 先选用法
 
+只需要记住 `/dev`。输入 `/dev-` 时菜单会列出全部命令；也可以在 `/dev` 后面写动作，中文、英文或一句话都行，例如 `/dev 方案`、`/dev review 代码`、`/dev 帮我写个复盘`。
+
 | 你的情况 | 怎么说 |
 | --- | --- |
-| 范围清楚的小改 | 直接说要改什么、怎么验证，不用点名 skill |
-| 一句业务需求，交给 agent 做完再看 | `/deliver <需求>`，或直接说「你看着做」 |
-| 跨仓库的复杂需求，想每一步自己把关 | 按阶段用 `/deliver-recon`、`/deliver-design`、`/deliver-plan`、`/deliver-build`、`/deliver-review`、`/deliver-verify` |
-| 中断后接着做，或想知道到哪了 | `/deliver 接着做 <需求>`、`/deliver 现在到哪了` |
-| 只想比较几种做法 | `/options` |
+| 范围清楚的小改 | 直接说要改什么、怎么验证，不用点名命令 |
+| 一句业务需求，交给 agent 做完再看 | `/dev <需求>`，或直接说「你看着做」 |
+| 跨仓库的复杂需求，想每一步自己把关 | 按顺序用下面的交付命令 |
+| 中断后接着做，或想知道到哪了 | `/dev 接着做 <需求>`、`/dev 进度` |
 
-Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
+Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
-## 一次交付：deliver
+## 研发交付：dev
 
-`deliver` 是一次业务交付的总入口。当前会话就是这次交付的负责人：自己找仓库，按需开 worktree，改接口时先更新约定，再改提供方和调用方。用户不用按仓库开会话，也不用在会话之间传上下文。
+当前会话就是这次交付的负责人：自己找仓库，按需开 worktree，改接口时先更新约定，再改提供方和调用方。用户不用按仓库开会话，也不用在会话之间传上下文。
+
+`dev` 是总入口，也是唯一会自动触发的一个。其余命令都只能手动调用：Claude Code 里设了 `disable-model-invocation: true`，Codex 里由 `agents/openai.yaml` 关闭隐式调用，所以它们的描述不占上下文，不会和你的其他 skill 抢触发。
+
+交付流程：
+
+```text
+摸底 → 方案 → 方案评审 → 拆解 → 开发 → 代码评审 → 联调
+```
+
+| 命令 | 动作 | 做什么 | 产物 | 停在 |
+| --- | --- | --- | --- | --- |
+| `/dev` | 交付、接着做、进度 | 一次做完，或从 `progress.md` 恢复 | 全部 | 首次人工验收前 |
+| `/dev-explore` | 摸底 explore | 只读查清真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只联调 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
+| `/dev-design` | 方案 design | 结论先行；架构图、时序图和接口清单细到接口与字段，标增、改或复用；各仓库改动按链路顺序写 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
+| `/dev-review` | 评审 review | 多 agent 交叉预审方案或代码，至少一个视角交给另一个模型，逐条核实后分级 | `reviews/`；代码评审还写 `delivery.md` 的仓库层和跨仓库收口 | 必须改的退回 |
+| `/dev-plan` | 拆解 plan | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | `PLAN.md`、`progress.md` | 等你确认拆解 |
+| `/dev-build` | 开发 build | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 各仓库的提交 | 待评审 |
+| `/dev-verify` | 联调 verify | 逐条取证，在测试环境跑真实链路，记录实际生效的版本和配置 | `delivery.md` 的业务层、证据和结论 | 通过、partial 或 blocked |
+
+其他命令：
+
+| 命令 | 动作 | 做什么 |
+| --- | --- | --- |
+| `/dev-options` | 对比 options | 三套有取舍的做法，按需借鉴其他领域，方案成形后找最强反方 |
+| `/dev-audit` | 体检 audit | 用 Git 历史区分有意设计和包袱，评估接手成本 |
+| `/dev-retro` | 复盘 retro | 事故复盘、项目复盘、近期慢 PR 与返工分析 |
+| `/dev-rca` | 排障 rca | 沿链路找首个异常点和根因，写排障报告 |
+| `/dev-runbook` | 手册 runbook | 把反复执行的操作写成运维手册 |
 
 ### 两种推进方式
 
 | 方式 | 怎么用 | 中间停不停 |
 | --- | --- | --- |
-| 一次做完（默认） | `/deliver <需求>` | 不停。回执说明业务理解、边界、关键验收和待决；只有会改变业务结果、代码又推不出的问题才一次问完。到首次人工验收前、证据齐备时停 |
-| 分阶段 | 逐个调用下面六个阶段 | 每个阶段跑完就停，结尾给出建议的下一步，由你决定 |
+| 一次做完（默认） | `/dev <需求>` | 不停。回执说明业务理解、边界、关键验收和待决；只有会改变业务结果、代码又推不出的问题才一次问完。到首次人工验收前、证据齐备时停 |
+| 分阶段 | 按顺序调用交付命令 | 每一步跑完就停，结尾给出建议的下一步，由你决定 |
 
-两种方式写的是同一套文件，可以随时切换：比如先 `/deliver-recon` 和 `/deliver-design` 把方案定下来，再说「按定案做，跑通给我看」，它会从拆解连续跑到联调验收。
+两种方式写的是同一套文件，可以随时切换：比如先 `/dev-explore`、`/dev-design`、`/dev-review` 把方案定下来，再说「按定案做，跑通给我看」，它会从拆解连续跑到联调。前置没满足时不会越级：没有摸底就出方案，`dev-design` 会先补够用的摸底；方案没定案就拆解，`dev-plan` 会停下列出未决项。
 
-### 七个命令
+### 多 agent 交叉评审
 
-| 命令 | 做什么 | 常用说法 | 产物 | 分阶段时停在 |
-| --- | --- | --- | --- | --- |
-| `/deliver` | 总入口：一次做完，或恢复进度 | 「你看着做」「接着做 X」「到哪了」 | 全部 | 首次人工验收前 |
-| `/deliver-recon` | 只读摸底：真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只参与联调 | 「先摸底」「涉及哪些仓库」 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
-| `/deliver-design` | 技术方案：结论先行；架构图、时序图和接口清单细到接口与字段，标增、改或复用；各仓库改动按链路顺序写；写完做读者测试和文档检查。单仓库按收缩规则写 | 「先出方案」「写评审稿」「定案」 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
-| `/deliver-plan` | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | 「按定案拆」「排一下开发顺序」 | `PLAN.md`、`progress.md` | 等你确认拆解 |
-| `/deliver-build` | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 「开发 S1」「做 T02」 | 各仓库的提交 | 待审查 |
-| `/deliver-review` | 仓库层逐个 PR 对照方案审，跨仓库收口看字段语义、下游影响和版本兼容 | 「审一下」「看看 diff 符不符合方案」 | `delivery.md` 的仓库层和跨仓库收口 | 通过或返工清单 |
-| `/deliver-verify` | 逐条取证，在测试环境跑真实链路，记录实际生效的版本和配置；失败时写修复计划 | 「联调」「跑通给我看」「验收一下」 | `delivery.md` 的业务层、证据和结论 | 通过、partial 或 blocked |
+`/dev-review` 是人工评审之前的 AI 预审，不替代人。方案评审在你拿方案找同事之前做，代码评审在 MR 人工评审和联调之前做。
 
-前置没满足时不会越级：没有摸底就出方案，`deliver-design` 会先补够用的摸底；方案没定案就拆解，`deliver-plan` 会停下列出未决项。
+1. 派审查者：单仓库小改 1 个；跨仓库 3 到 4 个，最多 4 个。每个都是没看过实现过程的新上下文，只看一个视角。方案看架构与取舍（含最强反方）、契约与兼容、数据与稳定性、读者能否看懂；代码看正确性与边界、契约与下游影响（拿接口清单核对 diff）、仓库约定与可维护性、安全。
+2. 跨模型：至少一个视角交给另一个模型，例如 Claude 写的让 Codex 审。调用方式写在本机约定里，用不了时如实标明。
+3. 核实：每条意见再交给一个没参与的子任务对照代码或文档核实，站不住的删掉。
+4. 汇总：分成必须改、建议改、不采纳（写理由），写进交付目录的 `reviews/`。必须改的退回方案或开发，改完只复核这几条，默认只走一轮。
 
 ### 交付目录
 
@@ -112,13 +136,13 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
     └── progress.md             阶段状态、进度、各仓库版本、下一步
 ```
 
-阶段状态记在 `progress.md`，交付文档里不写状态和过程。换会话后说「接着做 <slug>」，`deliver` 会读 `progress.md`，从最靠后、没完成的阶段接着做，并沿用已有的方案、分支和 worktree。
+阶段状态记在 `progress.md`，交付文档里不写状态和过程。换会话后说「接着做 <slug>」，`dev` 会读 `progress.md`，从最靠后、没完成的阶段接着做，并沿用已有的方案、分支和 worktree。
 
 模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小任务不建交付目录。
 
 ### 本机约定
 
-公司内部的平台、仓库位置和台账不进这个仓库。需要时在本机写 `~/.agents/agent-kit.local.md`，deliver 和各阶段开工前会先读它，冲突时以它为准。它不能放宽生产、费用和破坏性操作的授权。例如：
+公司内部的平台、仓库位置和台账不进这个仓库。需要时在本机写 `~/.agents/agent-kit.local.md`，dev 和各阶段开工前会先读它，冲突时以它为准。它不能放宽生产、费用和破坏性操作的授权。例如：
 
 ```markdown
 # agent-kit 本机约定
@@ -198,7 +222,7 @@ npm install -g @mermaid-js/mermaid-cli
 1. 摸底：
 
    ```text
-   /deliver-recon 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库。
+   /dev-explore 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库。
    ```
 
    它只读，写出 `deliveries/eta-on-checkout/SURVEY.md`：
@@ -207,10 +231,11 @@ npm install -g @mermaid-js/mermaid-cli
    - 问题：「配送服务超时时，页面显示什么？」建议默认：不显示这一行，下单不受影响。
    - 验收样例：当正常下单时，下单页应该显示「预计 xx:xx 前送达」；当配送服务超时时，应该不显示，且下单成功；当开关 `show_eta` 关闭时，应该不显示；当新 `order-api` 配旧 `web` 时，页面应该和现在一样。
 
-2. 回答问题后出方案：
+2. 回答问题后出方案，并先做一次 AI 预审：
 
    ```text
-   超时就不显示。/deliver-design
+   超时就不显示。/dev-design
+   /dev-review 方案
    ```
 
    `DESIGN.md` 先用架构图交代五个仓库的全貌，再用时序图沿下单主流程走一遍。时序图上每条消息是一次接口调用：`POST /orders`【改】`+estimated_delivery_at`，`GetUser`【复用】，`QueryEta`【增】，`order_created`【改】`+estimated_delivery_at`。各仓库的改动按这条链路的顺序写，从 `web` 到 `analytics`。接口清单和时序图顺序一致，复用的接口也列出来；字段明细写 `estimated_delivery_at` 是可为空的时间戳，旧前端和旧消费者会忽略它。联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑上面四条验收；合入顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；兼容性按改动的接口逐个写「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」时的行为。
@@ -218,7 +243,7 @@ npm install -g @mermaid-js/mermaid-cli
 3. 看过方案后：
 
    ```text
-   定案。/deliver-plan
+   定案。/dev-plan
    ```
 
    `PLAN.md` 拆成三个切片：S1 测试环境下单接口返回送达时间（T01 `contracts`、T02 `delivery-service`、T03 `order-api`）；S2 下单页展示和开关（T04 `web`）；S3 超时和旧数据兼容。
@@ -226,17 +251,17 @@ npm install -g @mermaid-js/mermaid-cli
 4. 一个切片一个切片地做：
 
    ```text
-   /deliver-build S1
-   /deliver-review
-   /deliver-verify S1
+   /dev-build S1
+   /dev-review 代码
+   /dev-verify S1
    ```
 
-   `deliver-review` 会发现订单消息多了字段，按 `index.md` 找到下游 `analytics`，在它的代码里查实际的解析方式，写进下游影响报告。`deliver-verify` 在测试环境下单，记下各服务实际部署的版本和 `show_eta` 的取值，按「正常下单」那条验收对照返回，并确认 `analytics` 正常消费新消息。
+   `dev-review` 会发现订单消息多了字段，按 `index.md` 找到下游 `analytics`，在它的代码里查实际的解析方式，写进下游影响报告。`dev-verify` 在测试环境下单，记下各服务实际部署的版本和 `show_eta` 的取值，按「正常下单」那条验收对照返回，并确认 `analytics` 正常消费新消息。
 
 5. 换会话接着做：
 
    ```text
-   /deliver 接着做 eta-on-checkout
+   /dev 接着做 eta-on-checkout
    ```
 
 ### 一次做完
@@ -244,7 +269,7 @@ npm install -g @mermaid-js/mermaid-cli
 同一个需求，也可以只说一句：
 
 ```text
-/deliver 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库，跑通给我看。
+/dev 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库，跑通给我看。
 ```
 
 它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定，理由记在 `PLAN.md` 的决策日志里，然后按上面的顺序推进，同样写出这些文件，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
@@ -253,13 +278,13 @@ npm install -g @mermaid-js/mermaid-cli
 
 不跨仓库时也能用同一套阶段，只是文件更少：
 
-1. 验收还看不清时，用 `/deliver-design` 只写到目标与验收；已经能观察的完成标准不必再写一份。
-2. 能写成测试的验收，`/deliver-build` 先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
-3. 只有做法之间真有取舍时才用 options。`/plan` 是工具自带的计划模式。
+1. 验收还看不清时，用 `/dev-design` 只写到目标与验收；已经能观察的完成标准不必再写一份。
+2. 能写成测试的验收，`/dev-build` 先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
+3. 只有做法之间真有取舍时才用 `/dev-options`。`/plan` 是工具自带的计划模式。
 4. 改动大时按业务切片拆。大约 1500 行只是提醒，不是硬阈值。
 5. 用 Codex 的 `/goal`，或本仓库可选的 Stop hook，按验收命令循环。Claude Code 的 `/goal` 是另一个模型看对话，它不代替实际跑命令。
-6. `/deliver-review` 做仓库层审查，`/deliver-verify` 取证。做不到独立审查就标明，不要换成用户手工搬上下文。
-7. 用 retro 看返工。同一类问题第二次出现，优先写成 lint、测试或 CI。
+6. `/dev-review 代码` 做评审，`/dev-verify` 取证。做不到独立审查就标明，不要换成用户手工搬上下文。
+7. 用 `/dev-retro` 看返工。同一类问题第二次出现，优先写成 lint、测试或 CI。
 
 ## 多目录
 
@@ -299,22 +324,22 @@ codex --add-dir ../web --add-dir ../contracts
 9. 分析最近 14 天最慢的 PR。写明时区、起止时间和数据缺口。没有读到的时长不要补。
 10. 复盘最近 14 天的 bug、返工、回滚和重复修改，提炼共因，并建议规则、自动化或 skill。不要直接改我的全局配置。
 
-第 9 条和第 10 条都由 retro 完成。天数换成自己的 N。原帖里的 `XX` 只是占位。
+第 9 条和第 10 条都由 `dev-retro` 的近期返工完成。天数换成自己的 N。原帖里的 `XX` 只是占位。
 
 | 项 | 原则 | 放在哪里 | 不适用 |
 | --- | --- | --- | --- |
 | 1 | 第一性原理，修根因 | 常驻规则，按需写 | 原因已经有证据的小改 |
-| 2 | 三套有取舍的方案 | `options` | 已经指定唯一做法。`/plan` 是工具自带的计划模式 |
+| 2 | 三套有取舍的方案 | `dev-options` | 已经指定唯一做法。`/plan` 是工具自带的计划模式 |
 | 3 | 质疑问题定义 | 常驻规则，按需写 | 完成标准已经写明 |
 | 4 | 二阶、三阶影响 | 常驻规则，按需写 | 局部、可逆的小改 |
-| 5 | 跨领域类比 | `cross` | 只是查一个 API |
-| 6 | 最强反方 | `redteam` | 还没有方案 |
-| 7 | Git 历史里的有意设计和遗留 | `history` | 没有提交或 PR 证据 |
-| 8 | 接手成本 | `handover` | 只出报告 |
-| 9 | 最慢的 PR 和数据缺口 | `retro` | 没有时间戳就不编时长 |
-| 10 | 返工共因 | `retro` | 样本不够不能上升成规律 |
+| 5 | 跨领域类比 | `dev-options` | 只是查一个 API |
+| 6 | 最强反方 | `dev-options` | 还没有方案 |
+| 7 | Git 历史里的有意设计和遗留 | `dev-audit` | 没有提交或 PR 证据 |
+| 8 | 接手成本 | `dev-audit` | 只出报告 |
+| 9 | 最慢的 PR 和数据缺口 | `dev-retro` | 没有时间戳就不编时长 |
+| 10 | 返工共因 | `dev-retro` | 样本不够不能上升成规律 |
 
-交付相关的七个 skill 见上面「一次交付」。验收取证用 `deliver-verify`，不要占用 Claude Code 自带的 `/verify`。
+其余命令见上面「研发交付」。验收取证用 `dev-verify`，不要占用 Claude Code 自带的 `/verify`。
 
 ## 权限底线
 
@@ -336,10 +361,10 @@ codex --add-dir ../web --add-dir ../contracts
 
 还有两处没有收成一条规则：
 
-- 先计划，还是先粗做一版。Claude Code 和 Codex 都有计划模式；Boris Cherny 提醒不要过度搭脚手架。Mitchell Hashimoto 的做法是先宽松实现，diff 太大再拆。本仓库的默认是：小任务直接做；会影响结果的歧义先问，或写进 DESIGN 的目标与验收；真有取舍再用 options。
+- 先计划，还是先粗做一版。Claude Code 和 Codex 都有计划模式；Boris Cherny 提醒不要过度搭脚手架。Mitchell Hashimoto 的做法是先宽松实现，diff 太大再拆。本仓库的默认是：小任务直接做；会影响结果的歧义先问，或写进 DESIGN 的目标与验收；真有取舍再用 dev-options。
 - agent 集群是否被说得过热。Karpathy 认为集群的说法超过了现状，重要代码仍要人看。Boris Cherny 把多 agent 的动态流程当作长任务的一种做法。本仓库不默认开一群互不相干的 agent。跨仓库由同一个交付负责人协调，需要时再在内部用子任务或 worktree。
 
-写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 deliver-build、deliver-verify 和 deliver-review：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
+写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 dev-build、dev-verify 和 dev-review：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
 
 推荐的外部 skill、为什么不要全局启用 superpowers，以及引入前要看的 hook 和遥测，写在 `extras.md`。本仓库没有会自动安装第三方内容的脚本。
 
@@ -362,7 +387,7 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 | 全局规则 | `$CODEX_HOME/AGENTS.md`，默认 `~/.codex` | `~/.claude/CLAUDE.md` 里的 `@agent-kit/AGENTS.md` | 用户 Rules 不是一个文件。项目用根目录或子目录的 `AGENTS.md` |
 | 技能 | `$HOME/.agents/skills`，`$名称` 或 `/skills` | `~/.claude/skills`，`/名称` | 也读 `~/.agents/skills`。`--cursor-skills` 才写入 `~/.cursor/skills`，可能和前两处重复列出 |
 | 计划 | `/plan` | `/plan` | 用会话里的计划，不另造同名 skill |
-| 对照验收 | `deliver-verify` | `deliver-verify`。自带 `/verify` 是构建并运行应用 | `deliver-verify` |
+| 对照验收 | `dev-verify` | `dev-verify`。自带 `/verify` 是构建并运行应用 | `dev-verify` |
 | 审 diff | 用户明确要求时才能用子 agent。另有 `/review` | `/code-review`，别名 `/review` | 用户明确要求时用新的子 agent |
 | 多目录 | `--cd`、重复的 `--add-dir` | `--add-dir`、`/add-dir` | 打开多根工作区。本次没有把 Cursor 的多根参数写成命令 |
 
@@ -397,20 +422,19 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 AGENTS.md                         维护本仓库，不安装
 CLAUDE.md                         导入上面的维护说明
 shared/AGENTS.md                  用户全局规则
-skills/deliver/SKILL.md           一次交付的总入口，一次做完或恢复进度
-skills/deliver-recon/SKILL.md     只读摸底
-skills/deliver-design/SKILL.md    技术方案与验收
-skills/deliver-plan/SKILL.md      切片与任务拆解
-skills/deliver-build/SKILL.md     按定案开发
-skills/deliver-review/SKILL.md    对照方案审查
-skills/deliver-verify/SKILL.md    取证与联调验收
-skills/options/SKILL.md           第 2 项，三套方案
-skills/cross/SKILL.md             第 5 项
-skills/redteam/SKILL.md           第 6 项
-skills/history/SKILL.md           第 7 项
-skills/handover/SKILL.md          第 8 项
-skills/retro/SKILL.md             第 9、10 项
-templates/                        摸底、方案、计划、短索引、三层交付、接口约定、审查、自检
+skills/dev/SKILL.md               总入口：一次做完、路由动作、恢复进度
+skills/dev-explore/SKILL.md       摸底
+skills/dev-design/SKILL.md        技术方案
+skills/dev-review/SKILL.md        多 agent 交叉评审方案或代码
+skills/dev-plan/SKILL.md          拆解
+skills/dev-build/SKILL.md         开发
+skills/dev-verify/SKILL.md        联调验收
+skills/dev-options/SKILL.md       对比做法、跨领域借鉴、最强反方
+skills/dev-audit/SKILL.md         历史包袱与接手成本
+skills/dev-retro/SKILL.md         复盘
+skills/dev-rca/SKILL.md           排障报告
+skills/dev-runbook/SKILL.md       运维手册
+templates/                        摸底、方案、计划、交付、复盘、排障、手册、写作规范、短索引、接口约定、审查、自检
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
@@ -453,5 +477,5 @@ tests/test-install.sh
 - Stop hook 在命令没配置或脚本出错时放行。Codex 前缀规则只匹配命令开头，挡不住所有 force push 写法。
 - spec-kit 除 Copilot 以外的 `--integration` 值没有逐个核实。`example-skills` 会装上一整组示例，没有看到只装 webapp-testing 的官方命令。superpowers 没有看到「只对当前仓库启用」的官方开关。
 - 上面的 X 帖是通过公开页面读的，不是通过本机的 X 接口。
-- deliver 的六个阶段只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
+- dev 的六个阶段只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
 - 仓库里没有凭据、私人对话或某台机器专用的路径。公司内部的约定放在本机的 `~/.agents/agent-kit.local.md`，不进仓库。
