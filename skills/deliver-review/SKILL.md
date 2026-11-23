@@ -17,7 +17,7 @@ description: 开发后对照技术方案审查时使用。仓库层逐个 PR 看
 
 ## 步骤
 
-开工前读 deliver 的「交付目录」和「证据与对外动作」两节、`DESIGN.md`、`SURVEY.md`、`index.md` 和待审任务。只读代码，只写 `delivery.md` 和 `index.md`。
+开工前读 deliver 的「交付目录」「证据与对外动作」和「文档写法」三节、`DESIGN.md`、`SURVEY.md`、`index.md` 和待审任务。只读代码，只写 `delivery.md` 和 `index.md`。
 
 1. 取实际 diff：相对任务的目标分支取完整 diff，不依赖开发时的自述。
 2. 判断审查者：当前上下文写过这次实现，就不能把自查叫做独立审查。独立审查由当前负责人安排，不要让用户按仓库另开会话或传上下文：

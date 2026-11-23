@@ -19,7 +19,7 @@ description: 实现和审查之后取证验收时使用。先找仓库里真实�
 
 ## 步骤
 
-开工前读 deliver 的「交付目录」和「证据与对外动作」两节、`DESIGN.md` 的验收标准和联调、`SURVEY.md` 和 `index.md`。
+开工前读 deliver 的「交付目录」「证据与对外动作」和「文档写法」三节、`DESIGN.md` 的验收标准和联调、`SURVEY.md` 和 `index.md`。
 
 每一条下结论前都按这个顺序走，缺一步就不能写通过。改写自 obra/superpowers 的 verification-before-completion，许可证 MIT：<https://github.com/obra/superpowers>
 
@@ -40,7 +40,7 @@ description: 实现和审查之后取证验收时使用。先找仓库里真实�
 12. 分层说明：单仓库测试、mock 和真实联调各验证了什么。单测和 mock 不能写成集成或端到端，截图不能写成后端已生效，更早的构建不能写成这次。
 13. 业务层：每个切片写原行为、新行为、范围外、仓库和 PR、风险、验收例子和证据。证据写明各仓库的提交组合、环境、命令或操作、预期和实际。不写凭据和敏感测试数据。
 
-`delivery.md` 按 `templates/delivery.md` 写。关键链路没跑通时，结论只能是 partial 或 blocked，不能写成完成、等用户试。全部切片通过后，列出上线前还要做的验证，以及按 PLAN 合入顺序排好的合入步骤（只给步骤，每步合入前对照接口约定核对一致）。联调中踩到值得沉淀的坑，建议用 retro 记下来。
+`delivery.md` 按 `templates/delivery.md` 写，结论放在文首，写完跑 `python3 <agent-kit 仓库>/scripts/doc-check.py delivery.md` 改到通过，并在 `progress.md` 记下结论。关键链路没跑通时，结论只能是 partial 或 blocked，不能写成完成、等用户试。全部切片通过后，列出上线前还要做的验证，以及按 PLAN 合入顺序排好的合入步骤（只给步骤，每步合入前对照接口约定核对一致）。联调中踩到值得沉淀的坑，建议用 retro 记下来。
 
 ## 可验证输出
 

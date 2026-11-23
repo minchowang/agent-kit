@@ -87,7 +87,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
 | --- | --- | --- | --- | --- |
 | `/deliver` | 总入口：一次做完，或恢复进度 | 「你看着做」「接着做 X」「到哪了」 | 全部 | 首次人工验收前 |
 | `/deliver-recon` | 只读摸底：真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只参与联调 | 「先摸底」「涉及哪些仓库」 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
-| `/deliver-design` | 技术方案：背景、目标与验收、影响范围、待决策、方案（整体改动、每个仓库的改动、联调） | 「先出方案」「写评审稿」「定案」 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
+| `/deliver-design` | 技术方案：结论、背景、目标、影响范围、待决策、方案（整体改动、每个仓库的改动、联调、上线观测与回滚），写完做读者测试和文档检查 | 「先出方案」「写评审稿」「定案」 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
 | `/deliver-plan` | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | 「按定案拆」「排一下开发顺序」 | `PLAN.md`、`progress.md` | 等你确认拆解 |
 | `/deliver-build` | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 「开发 S1」「做 T02」 | 各仓库的提交 | 待审查 |
 | `/deliver-review` | 仓库层逐个 PR 对照方案审，跨仓库收口看字段语义、下游影响和版本兼容 | 「审一下」「看看 diff 符不符合方案」 | `delivery.md` 的仓库层和跨仓库收口 | 通过或返工清单 |
@@ -109,10 +109,10 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
     ├── contracts/<接口>.md     接口约定
     ├── PLAN.md                 切片、任务、合入顺序
     ├── delivery.md             三层审查、证据、失败与修复计划、结论
-    └── progress.md             给下一次会话：进度、各仓库版本、下一步
+    └── progress.md             阶段状态、进度、各仓库版本、下一步
 ```
 
-每个文件头有 `状态:`。换会话后说「接着做 <slug>」，`deliver` 会读 `progress.md` 和各文件的状态行，从最靠后、没完成的阶段接着做，并沿用已有的方案、分支和 worktree。
+阶段状态记在 `progress.md`，交付文档里不写状态和过程。换会话后说「接着做 <slug>」，`deliver` 会读 `progress.md`，从最靠后、没完成的阶段接着做，并沿用已有的方案、分支和 worktree。
 
 模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小任务不建交付目录。
 
@@ -141,6 +141,22 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
 | 推任务分支、开 PR、在测试环境部署和调用 | 属于本次交付，限 `DESIGN.md` 写明的测试环境和范围 |
 | 改共享的测试配置、写测试库数据 | 先问你 |
 | 合并、生产发布、生产配置或数据 | 不做，只给步骤 |
+
+### 文档写法
+
+`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 是给人看的交付文档，每一次输出都像第一次就写好的样子：
+
+- 只写最终内容。不留「已更新」「新增」「按评审意见」这类修改痕迹，不保留被否掉的做法、删除线和版本号；定案的结论直接写进正文，过程和决策理由记在 `progress.md` 和 `PLAN.md`。
+- 不用 A1、D1 这类编号标签，引用验收时写它的内容。切片和任务编号只在 `PLAN.md` 和命令里用。
+- 结论先行，不适用的章节整节删掉，因果写成段落，表格只放同构数据。
+- 方案写完先做读者测试：开一个没看过上下文的子任务，只给它文档，回答评审者最可能问的问题，并指出歧义、隐含前提和矛盾。这一步改写自 [anthropics/skills](https://github.com/anthropics/skills) 的 doc-coauthoring。
+- 交付前跑检查，非零退出就改到通过：
+
+```bash
+python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
+```
+
+它查占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、状态行、空章节、「不是 X 而是 Y」过多、加粗冒号排比和表格过多。结论是否先行、因果是否成立这类问题由读者测试检查。
 
 ### 三层审查和证据
 
@@ -172,7 +188,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
    - 现状：`web` → `order-api` → `delivery-service`；订单创建后 `order-api` 往订单消息里写一份快照，`analytics` 消费。
    - 角色：`contracts`、`delivery-service`、`order-api`、`web` 要改；`analytics` 只参与联调，要确认它遇到新字段不报错。
    - 问题：「配送服务超时时，页面显示什么？」建议默认：不显示这一行，下单不受影响。
-   - 验收样例：A1 当正常下单时，下单页应该显示「预计 xx:xx 前送达」；A2 当配送服务超时时，应该不显示，且下单成功；A3 当开关 `show_eta` 关闭时，应该不显示；A4 当新 `order-api` 配旧 `web` 时，页面应该和现在一样。
+   - 验收样例：当正常下单时，下单页应该显示「预计 xx:xx 前送达」；当配送服务超时时，应该不显示，且下单成功；当开关 `show_eta` 关闭时，应该不显示；当新 `order-api` 配旧 `web` 时，页面应该和现在一样。
 
 2. 回答问题后出方案：
 
@@ -180,7 +196,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
    超时就不显示。/deliver-design
    ```
 
-   `DESIGN.md` 里写：新增可选字段 `estimated_delivery_at`（时间戳，可为空）；接口约定 `contracts/order-eta.md`；联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑 A1 到 A4；上线顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；新旧版本组合列出「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」三种会出现的情况和期望行为。
+   `DESIGN.md` 里写：新增可选字段 `estimated_delivery_at`（时间戳，可为空）；接口约定 `contracts/order-eta.md`；联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑上面四条验收；上线顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；新旧版本组合列出「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」三种会出现的情况和期望行为。
 
 3. 看过方案后：
 
@@ -198,7 +214,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
    /deliver-verify S1
    ```
 
-   `deliver-review` 会发现订单消息多了字段，按 `index.md` 找到下游 `analytics`，在它的代码里查实际的解析方式，写进下游影响报告。`deliver-verify` 在测试环境下单，记下各服务实际部署的版本和 `show_eta` 的取值，按 A1 对照返回，并确认 `analytics` 正常消费新消息。
+   `deliver-review` 会发现订单消息多了字段，按 `index.md` 找到下游 `analytics`，在它的代码里查实际的解析方式，写进下游影响报告。`deliver-verify` 在测试环境下单，记下各服务实际部署的版本和 `show_eta` 的取值，按「正常下单」那条验收对照返回，并确认 `analytics` 正常消费新消息。
 
 5. 换会话接着做：
 
@@ -214,7 +230,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
 /deliver 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库，跑通给我看。
 ```
 
-它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定并记在决策记录里，然后按上面的顺序推进，同样写出这些文件，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
+它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定，理由记在 `PLAN.md` 的决策日志里，然后按上面的顺序推进，同样写出这些文件，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
 
 ## 单仓库的复杂任务
 
@@ -382,6 +398,7 @@ templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
 scripts/uninstall.sh
+scripts/doc-check.py              交付文档检查
 tests/test-install.sh
 ```
 

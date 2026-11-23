@@ -205,6 +205,16 @@ for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
 grep -q '业务层' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有业务层"
+python3 "$ROOT/scripts/doc-check.py" "$ROOT/tests/fixtures/doc-check/clean.md" >/dev/null || fail "doc-check 不应拦住干净文档"
+if python3 "$ROOT/scripts/doc-check.py" "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
+  fail "doc-check 应拦住带痕迹的文档"
+fi
+for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 状态行 不是X而是Y 加粗冒号排比 空章节; do
+  grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check 没有发现：$item"
+done
+grep -q '文档写法' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 缺少文档写法"
+grep -q '读者测试' "$ROOT/skills/deliver-design/SKILL.md" || fail "deliver-design 缺少读者测试"
+ok "doc-check 区分干净文档和带痕迹的文档"
 grep -q '仓库层' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有仓库层"
 grep -q '跨仓库收口' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有跨仓库收口"
 grep -q '示例' "$ROOT/README.md" || fail "README 缺少标为示例的用法"
