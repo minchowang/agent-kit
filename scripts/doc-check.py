@@ -4,6 +4,7 @@
 用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
 目录只检查其中的 SURVEY.md、DESIGN.md 和 delivery.md。
 """
+import json
 import os
 import re
 import shutil
@@ -184,6 +185,7 @@ HINTS = {
     "mmdc": "Mermaid 语法检查需要 mmdc：npm install -g @mermaid-js/mermaid-cli",
 }
 MISSING = set()
+BROKEN = set()
 
 
 def external(found, path, folder):
@@ -191,10 +193,14 @@ def external(found, path, folder):
         if not shutil.which(tool):
             MISSING.add(tool)
     if shutil.which("autocorrect"):
-        r = subprocess.run(["autocorrect", "--lint", path], capture_output=True, text=True)
-        if r.returncode != 0:
-            first = (r.stdout or r.stderr).strip().splitlines()[:3]
-            found.append((0, "中英文排版", " ".join(first)[:120]))
+        r = subprocess.run(["autocorrect", "--lint", "--format", "json", path], capture_output=True, text=True)
+        try:
+            messages = json.loads(r.stdout).get("messages", [])
+        except ValueError:
+            messages = []
+        for message in messages:
+            for item in message.get("lines", []):
+                found.append((item.get("l", 0), "中英文排版", f"应为：{item.get('new', '').strip()[:60]}"))
     diagrams = os.path.join(folder, "diagrams")
     if shutil.which("mmdc") and os.path.isdir(diagrams):
         for name in sorted(os.listdir(diagrams)):
@@ -203,8 +209,14 @@ def external(found, path, folder):
             with tempfile.TemporaryDirectory() as tmp:
                 r = subprocess.run(["mmdc", "-q", "-i", os.path.join(diagrams, name), "-o", os.path.join(tmp, "out.svg")],
                                    capture_output=True, text=True)
-            if r.returncode != 0:
-                found.append((0, "Mermaid 语法", name))
+            if r.returncode == 0:
+                continue
+            err = r.stderr + r.stdout
+            if re.search(r"Parse error|Syntax error|Lexical error|No diagram type detected", err):
+                first = next((l.strip() for l in err.splitlines() if "error" in l.lower()), "")
+                found.append((0, "Mermaid 语法", f"{name}：{first[:80]}"))
+            else:
+                BROKEN.add("mmdc")
 
 
 def check(path, use_external=True):
@@ -277,6 +289,8 @@ def main(argv):
             print(f"{path}:{no}: [{name}] {frag}")
     for tool in sorted(MISSING):
         print(f"提示：没有安装 {tool}，已跳过。{HINTS[tool]}", file=sys.stderr)
+    for tool in sorted(BROKEN):
+        print(f"提示：{tool} 无法运行，已跳过。mmdc 需要能启动无头浏览器，可在终端运行 mmdc -i 某个.mmd -o /tmp/x.svg 查看原因。", file=sys.stderr)
     if bad:
         print(f"doc-check：{bad} 处问题", file=sys.stderr)
         return 1
