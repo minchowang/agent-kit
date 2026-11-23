@@ -15,7 +15,7 @@ Skills 会从这些目录加载：
 
 在对话里用 `/` 加上 skill 名调用，例如 `/options`。这和 Claude Code 一样。不要用名为 `plan` 或 `verify` 的 skill 去盖住别的工具里的内置命令。
 
-Cursor 有子 Agent。对照 SPEC 审查时，要明确要求新开一个没看过实现的子 Agent。
+Cursor 有子 Agent。对照方案审查时，要明确要求新开一个没看过实现的子 Agent。
 
 Hooks 的项目文件是 `.cursor/hooks.json`，用户文件是 `~/.cursor/hooks.json`。`stop` 事件用 `followup_message` 让会话继续，和 Claude、Codex 的 `decision: block` 不是同一种 JSON。默认 `loop_limit` 是 5。权限类 hook 在崩溃、超时或非 2 的退出码上默认放行，除非该条设了 `failClosed: true`。示例在 `templates/hooks/cursor/`，安装脚本默认不复制。
 

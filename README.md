@@ -1,6 +1,6 @@
 # agent-kit
 
-先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
+先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `deliver` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、拆解、开发、审查、联调验收六个阶段一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
@@ -21,6 +21,8 @@ git pull
 
 只改规则或 skill 的文字时，`git pull` 就够，链接指向仓库文件。增加或改名 skill 之后要再跑一次安装脚本。目标已经正确时，它不会改文件。
 
+从旧版本升级时，`recon`、`spec`、`check-spec`、`review-spec` 已经并进 `deliver-*`：`recon` 成了 `deliver-recon`，`spec` 并进 `deliver-design` 的目标与验收，`review-spec` 成了 `deliver-review`，`check-spec` 成了 `deliver-verify`。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
+
 确认 Codex、Claude Code 和 Cursor 能看到同一套内容：
 
 ```bash
@@ -32,7 +34,7 @@ ls -l "$HOME/.claude/skills"
 
 前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex 读 `$HOME/.agents/skills`。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。Cursor 也会读 `$HOME/.agents/skills`，本地一般不必再加 `--cursor-skills`。
 
-在工具里再确认一次：Codex 运行 `/skills`，应能看到 `options`、`spec`、`check-spec`、`review-spec`、`recon`、`deliver`。Claude Code 输入 `/spec` 应出现本工具的描述，而不是一个不存在的命令。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
+在工具里再确认一次：Codex 运行 `/skills`，应能看到 `deliver`、`deliver-recon`、`deliver-design`、`deliver-plan`、`deliver-build`、`deliver-review`、`deliver-verify` 和 `options`。Claude Code 输入 `/deliver` 应列出这七个同前缀的命令，而不是一个不存在的命令。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
 
 卸载：
 
@@ -50,43 +52,183 @@ ls -l "$HOME/.claude/skills"
 
 ## 日常小任务
 
-范围清楚就直接做，不必先写 SPEC，也不必出三套方案。
+范围清楚就直接做，不必先写方案，也不必出三套方案。
 
 > 把登录失败时的提示改成「账号或密码不正确」。只改这一处文案。跑这个仓库 README 里的测试命令，把命令和结果写在结尾。
 
-## 复杂任务
+## 先选用法
 
-用户只给一句业务需求时，用 deliver，不必自己走下面的步骤。下面是想点名步骤时的顺序。
+| 你的情况 | 怎么说 |
+| --- | --- |
+| 范围清楚的小改 | 直接说要改什么、怎么验证，不用点名 skill |
+| 一句业务需求，交给 agent 做完再看 | `/deliver <需求>`，或直接说「你看着做」 |
+| 跨仓库的复杂需求，想每一步自己把关 | 按阶段用 `/deliver-recon`、`/deliver-design`、`/deliver-plan`、`/deliver-build`、`/deliver-review`、`/deliver-verify` |
+| 中断后接着做，或想知道到哪了 | `/deliver 接着做 <需求>`、`/deliver 现在到哪了` |
+| 只想比较几种做法 | `/options` |
 
-1. 验收还看不清时，用 spec 写 `SPEC.md`。已经能观察的完成标准不必再写一份。
-2. 能写成测试的验收，先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
+Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
+
+## 一次交付：deliver
+
+`deliver` 是一次业务交付的总入口。当前会话就是这次交付的负责人：自己找仓库，按需开 worktree，改接口时先更新约定，再改提供方和调用方。用户不用按仓库开会话，也不用在会话之间传上下文。
+
+### 两种推进方式
+
+| 方式 | 怎么用 | 中间停不停 |
+| --- | --- | --- |
+| 一次做完（默认） | `/deliver <需求>` | 不停。回执说明业务理解、边界、关键验收和待决；只有会改变业务结果、代码又推不出的问题才一次问完。到首次人工验收前、证据齐备时停 |
+| 分阶段 | 逐个调用下面六个阶段 | 每个阶段跑完就停，结尾给出建议的下一步，由你决定 |
+
+两种方式写的是同一套文件，可以随时切换：比如先 `/deliver-recon` 和 `/deliver-design` 把方案定下来，再说「按定案做，跑通给我看」，它会从拆解连续跑到联调验收。
+
+### 七个命令
+
+| 命令 | 做什么 | 常用说法 | 产物 | 分阶段时停在 |
+| --- | --- | --- | --- | --- |
+| `/deliver` | 总入口：一次做完，或恢复进度 | 「你看着做」「接着做 X」「到哪了」 | 全部 | 首次人工验收前 |
+| `/deliver-recon` | 只读摸底：真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只参与联调 | 「先摸底」「涉及哪些仓库」 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
+| `/deliver-design` | 技术方案：背景、目标与验收、影响范围、待决策、方案（整体改动、每个仓库的改动、联调） | 「先出方案」「写评审稿」「定案」 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
+| `/deliver-plan` | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | 「按定案拆」「排一下开发顺序」 | `PLAN.md`、`progress.md` | 等你确认拆解 |
+| `/deliver-build` | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 「开发 S1」「做 T02」 | 各仓库的提交 | 待审查 |
+| `/deliver-review` | 仓库层逐个 PR 对照方案审，跨仓库收口看字段语义、下游影响和版本兼容 | 「审一下」「看看 diff 符不符合方案」 | `delivery.md` 的仓库层和跨仓库收口 | 通过或返工清单 |
+| `/deliver-verify` | 逐条取证，在测试环境跑真实链路，记录实际生效的版本和配置；失败时写修复计划 | 「联调」「跑通给我看」「验收一下」 | `delivery.md` 的业务层、证据和结论 | 通过、partial 或 blocked |
+
+前置没满足时不会越级：没有摸底就出方案，`deliver-design` 会先补够用的摸底；方案没定案就拆解，`deliver-plan` 会停下列出未决项。
+
+### 交付目录
+
+一个需求一个目录，默认在多仓库总目录下：
+
+```text
+<总目录>/
+├── index.md                    跨需求复用的短索引：仓库、对外契约、依赖
+└── deliveries/<slug>/
+    ├── SURVEY.md               摸底
+    ├── DESIGN.md               技术方案
+    ├── diagrams/               方案里的图
+    ├── contracts/<接口>.md     接口约定
+    ├── PLAN.md                 切片、任务、合入顺序
+    ├── delivery.md             三层审查、证据、失败与修复计划、结论
+    └── progress.md             给下一次会话：进度、各仓库版本、下一步
+```
+
+每个文件头有 `状态:`。换会话后说「接着做 <slug>」，`deliver` 会读 `progress.md` 和各文件的状态行，从最靠后、没完成的阶段接着做，并沿用已有的方案、分支和 worktree。
+
+模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小任务不建交付目录。
+
+### 本机约定
+
+公司内部的平台、仓库位置和台账不进这个仓库。需要时在本机写 `~/.agents/agent-kit.local.md`，deliver 和各阶段开工前会先读它，冲突时以它为准。它不能放宽生产、费用和破坏性操作的授权。例如：
+
+```markdown
+# agent-kit 本机约定
+
+- 交付目录：~/work/ledger/<slug>/，短索引放 ~/work/ledger/index.md
+- 仓库位置：~/code/<repo>，没有就克隆到这里；已有仓库只读，不自动 pull
+- 分支命名：<前缀>/<slug>-T0N，建好 worktree 后用 <台账脚本> 登记
+- 实际运行的版本和配置：从 <部署平台> 和 <配置中心> 读
+- <某类专项链路> 交给 <专项 skill>，结论写回交付目录
+```
+
+没有这个文件时，用上面「交付目录」的默认值。
+
+### 对外动作
+
+| 动作 | 规则 |
+| --- | --- |
+| 读代码、文档、配置、日志、监控；克隆仓库 | 直接做 |
+| 改代码、跑本地测试、提交到任务分支 | 开发阶段直接做 |
+| 推任务分支、开 PR、在测试环境部署和调用 | 属于本次交付，限 `DESIGN.md` 写明的测试环境和范围 |
+| 改共享的测试配置、写测试库数据 | 先问你 |
+| 合并、生产发布、生产配置或数据 | 不做，只给步骤 |
+
+### 三层审查和证据
+
+结论写在 `delivery.md`，你第一次看的是业务是否成立，不是中途每个仓库的 diff：
+
+1. 业务层按可验收的切片写原行为、新行为、范围外、仓库和 PR、风险、验收例子和证据。
+2. 仓库层写每个 PR 的实现、安全、测试、可维护性，回链切片和依赖，并说明能否单独合并或发布，标明是独立审查还是自查。
+3. 跨仓库收口写字段、状态、权限、错误语义、共享数据、版本兼容、迁移和发布顺序、回滚或前向修复，以及这次提交组合下的真实联调。
+
+每条验收只有三种结果：通过、失败、未验证。通过必须附命令或操作和实际输出。单测和 mock 不能写成集成，更早的构建不能写成这次。审查发现要修的就修，修完重跑受影响的链路，再核对那条发现；默认只做一轮。关键链路没跑通只能是 partial 或 blocked。
+
+## 示例：一个通用的跨仓库需求
+
+下面的仓库名都是虚构的，只演示怎么用。
+
+> 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库。
+
+假设涉及这些仓库：`contracts`（接口定义）、`delivery-service`（配送服务）、`order-api`（订单接口）、`web`（下单页）、`analytics`（消费订单消息的统计任务）。
+
+### 分阶段
+
+1. 摸底：
+
+   ```text
+   /deliver-recon 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库。
+   ```
+
+   它只读，写出 `deliveries/eta-on-checkout/SURVEY.md`：
+   - 现状：`web` → `order-api` → `delivery-service`；订单创建后 `order-api` 往订单消息里写一份快照，`analytics` 消费。
+   - 角色：`contracts`、`delivery-service`、`order-api`、`web` 要改；`analytics` 只参与联调，要确认它遇到新字段不报错。
+   - 问题：「配送服务超时时，页面显示什么？」建议默认：不显示这一行，下单不受影响。
+   - 验收样例：A1 当正常下单时，下单页应该显示「预计 xx:xx 前送达」；A2 当配送服务超时时，应该不显示，且下单成功；A3 当开关 `show_eta` 关闭时，应该不显示；A4 当新 `order-api` 配旧 `web` 时，页面应该和现在一样。
+
+2. 回答问题后出方案：
+
+   ```text
+   超时就不显示。/deliver-design
+   ```
+
+   `DESIGN.md` 里写：新增可选字段 `estimated_delivery_at`（时间戳，可为空）；接口约定 `contracts/order-eta.md`；联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑 A1 到 A4；上线顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；新旧版本组合列出「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」三种会出现的情况和期望行为。
+
+3. 看过方案后：
+
+   ```text
+   定案。/deliver-plan
+   ```
+
+   `PLAN.md` 拆成三个切片：S1 测试环境下单接口返回送达时间（T01 `contracts`、T02 `delivery-service`、T03 `order-api`）；S2 下单页展示和开关（T04 `web`）；S3 超时和旧数据兼容。
+
+4. 一个切片一个切片地做：
+
+   ```text
+   /deliver-build S1
+   /deliver-review
+   /deliver-verify S1
+   ```
+
+   `deliver-review` 会发现订单消息多了字段，按 `index.md` 找到下游 `analytics`，在它的代码里查实际的解析方式，写进下游影响报告。`deliver-verify` 在测试环境下单，记下各服务实际部署的版本和 `show_eta` 的取值，按 A1 对照返回，并确认 `analytics` 正常消费新消息。
+
+5. 换会话接着做：
+
+   ```text
+   /deliver 接着做 eta-on-checkout
+   ```
+
+### 一次做完
+
+同一个需求，也可以只说一句：
+
+```text
+/deliver 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库，跑通给我看。
+```
+
+它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定并记在决策记录里，然后按上面的顺序推进，同样写出这些文件，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
+
+## 单仓库的复杂任务
+
+不跨仓库时也能用同一套阶段，只是文件更少：
+
+1. 验收还看不清时，用 `/deliver-design` 只写到目标与验收；已经能观察的完成标准不必再写一份。
+2. 能写成测试的验收，`/deliver-build` 先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
 3. 只有做法之间真有取舍时才用 options。`/plan` 是工具自带的计划模式。
 4. 改动大时按业务切片拆。大约 1500 行只是提醒，不是硬阈值。
 5. 用 Codex 的 `/goal`，或本仓库可选的 Stop hook，按验收命令循环。Claude Code 的 `/goal` 是另一个模型看对话，它不代替实际跑命令。
-6. 仓库层用 review-spec。业务层和跨仓库收口由 deliver 一起写。做不到独立审查就标明，不要换成用户手工搬上下文。
+6. `/deliver-review` 做仓库层审查，`/deliver-verify` 取证。做不到独立审查就标明，不要换成用户手工搬上下文。
 7. 用 retro 看返工。同一类问题第二次出现，优先写成 lint、测试或 CI。
 
-## 多项目联合开发
-
-一次对话一个交付负责人。用户不用按仓库开会话，也不用在会话之间传上下文。负责人自己找仓库，按需用 worktree，改接口时先更新约定，再改提供方和调用方。
-
-不熟悉的仓库用 recon，只读。已有短索引且未过期时不要全库重扫。地图和接口约定分别用 `templates/project-map.md`、`templates/index.md` 和 `templates/cross-repo-contract.md`。会改变业务结果、代码又推不出的选择才问用户。
-
-实现展开前，先在安全的测试环境跑最小的一条真实链路。各仓库测试通过不等于做完。三层审查记在 `templates/delivery.md`：
-
-1. 业务层按可验收的切片写原行为、新行为、范围外、仓库和 PR、风险、验收例子和证据。
-2. 仓库层写每个 PR 的实现、安全、测试、可维护性，回链切片和依赖，并说明能否单独合并或发布。
-3. 跨仓库收口写字段、状态、权限、错误语义、共享数据、版本兼容、迁移和发布顺序、回滚或前向修复，以及这次提交组合下的真实联调。
-
-审查发现要修的就修，修完重跑受影响的链路，再核对那条发现。关键链路没跑通只能是 partial 或 blocked。不自动合并，也不部署。
-
-### 示例
-
-下面这条不是本仓库的功能，只说明从一句话到交付怎么用。
-
-> 用户下单后，订单状态要能在管理后台看到；支付失败要能重试一次。你自己找该改的仓库。
-
-新开一个会话，只发这句话。负责人用 deliver：读或建立短索引，用几句回执说明业务理解、边界、关键验收和待决，然后自己定切片。在测试环境跑通「下单 → 支付失败 → 重试一次 → 后台看得到状态」。三层审查和证据交给用户。用户第一次看的是这条业务是否成立，不是中途每个仓库的 diff。之后如果要改退款规则，那是另一次范围。
+## 多目录
 
 Claude Code 加多目录，2026-11-20 核对过 [CLI reference](https://code.claude.com/docs/en/cli-reference) 和 [large codebases](https://code.claude.com/docs/en/large-codebases)：
 
@@ -139,7 +281,7 @@ codex --add-dir ../web --add-dir ../contracts
 | 9 | 最慢的 PR 和数据缺口 | `retro` | 没有时间戳就不编时长 |
 | 10 | 返工共因 | `retro` | 样本不够不能上升成规律 |
 
-另外五个按需 skill：`deliver` 负责一次业务交付，`spec` 写验收，`check-spec` 按验收取证，`review-spec` 做仓库层审查，`recon` 只读摸底。验收取证不要占用 Claude Code 自带的 `/verify`。
+交付相关的七个 skill 见上面「一次交付」。验收取证用 `deliver-verify`，不要占用 Claude Code 自带的 `/verify`。
 
 ## 权限底线
 
@@ -161,10 +303,10 @@ codex --add-dir ../web --add-dir ../contracts
 
 还有两处没有收成一条规则：
 
-- 先计划，还是先粗做一版。Claude Code 和 Codex 都有计划模式；Boris Cherny 提醒不要过度搭脚手架。Mitchell Hashimoto 的做法是先宽松实现，diff 太大再拆。本仓库的默认是：小任务直接做；会影响结果的歧义先问或写 SPEC；真有取舍再用 options。
+- 先计划，还是先粗做一版。Claude Code 和 Codex 都有计划模式；Boris Cherny 提醒不要过度搭脚手架。Mitchell Hashimoto 的做法是先宽松实现，diff 太大再拆。本仓库的默认是：小任务直接做；会影响结果的歧义先问，或写进 DESIGN 的目标与验收；真有取舍再用 options。
 - agent 集群是否被说得过热。Karpathy 认为集群的说法超过了现状，重要代码仍要人看。Boris Cherny 把多 agent 的动态流程当作长任务的一种做法。本仓库不默认开一群互不相干的 agent。跨仓库由同一个交付负责人协调，需要时再在内部用子任务或 worktree。
 
-写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 spec、check-spec 和 review-spec：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
+写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 deliver-build、deliver-verify 和 deliver-review：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
 
 推荐的外部 skill、为什么不要全局启用 superpowers，以及引入前要看的 hook 和遥测，写在 `extras.md`。本仓库没有会自动安装第三方内容的脚本。
 
@@ -187,7 +329,7 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 | 全局规则 | `$CODEX_HOME/AGENTS.md`，默认 `~/.codex` | `~/.claude/CLAUDE.md` 里的 `@agent-kit/AGENTS.md` | 用户 Rules 不是一个文件。项目用根目录或子目录的 `AGENTS.md` |
 | 技能 | `$HOME/.agents/skills`，`$名称` 或 `/skills` | `~/.claude/skills`，`/名称` | 也读 `~/.agents/skills`。`--cursor-skills` 才写入 `~/.cursor/skills`，可能和前两处重复列出 |
 | 计划 | `/plan` | `/plan` | 用会话里的计划，不另造同名 skill |
-| 对照验收 | `check-spec` | `check-spec`。自带 `/verify` 是构建并运行应用 | `check-spec` |
+| 对照验收 | `deliver-verify` | `deliver-verify`。自带 `/verify` 是构建并运行应用 | `deliver-verify` |
 | 审 diff | 用户明确要求时才能用子 agent。另有 `/review` | `/code-review`，别名 `/review` | 用户明确要求时用新的子 agent |
 | 多目录 | `--cd`、重复的 `--add-dir` | `--add-dir`、`/add-dir` | 打开多根工作区。本次没有把 Cursor 的多根参数写成命令 |
 
@@ -222,18 +364,20 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 AGENTS.md                         维护本仓库，不安装
 CLAUDE.md                         导入上面的维护说明
 shared/AGENTS.md                  用户全局规则
+skills/deliver/SKILL.md           一次交付的总入口，一次做完或恢复进度
+skills/deliver-recon/SKILL.md     只读摸底
+skills/deliver-design/SKILL.md    技术方案与验收
+skills/deliver-plan/SKILL.md      切片与任务拆解
+skills/deliver-build/SKILL.md     按定案开发
+skills/deliver-review/SKILL.md    对照方案审查
+skills/deliver-verify/SKILL.md    取证与联调验收
 skills/options/SKILL.md           第 2 项，三套方案
-skills/spec/SKILL.md              先写 SPEC
-skills/check-spec/SKILL.md        按验收取证
-skills/review-spec/SKILL.md       对照 SPEC 审 diff
-skills/recon/SKILL.md             多仓库只读摸底
-skills/deliver/SKILL.md           一句业务需求的交付负责人
 skills/cross/SKILL.md             第 5 项
 skills/redteam/SKILL.md           第 6 项
 skills/history/SKILL.md           第 7 项
 skills/handover/SKILL.md          第 8 项
 skills/retro/SKILL.md             第 9、10 项
-templates/                        SPEC、审查、自检、短索引、三层交付、接口约定
+templates/                        摸底、方案、计划、短索引、三层交付、接口约定、审查、自检
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
@@ -267,7 +411,7 @@ tests/test-install.sh
 
 ## 限制
 
-- 安装脚本在 Linux 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。没有在 macOS 上执行。
+- 安装脚本在 Linux 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。在 macOS 上，`TMPDIR` 默认在 `/var/folders` 下，而 `/var` 是指向 `/private/var` 的符号链接，`--hooks-into` 会因为「上级是符号链接」跳过复制，测试在这一步失败；把 `TMPDIR` 设成真实路径（例如 `/private/tmp/...`）后可以跑完。测试还会检查真实 `~/.claude` 有没有变化，Claude Code 正在运行时它自己会写备份，这时可以把 `HOME` 临时指到一个空目录再跑。
 - 没有在本环境启动 Codex、Claude Code 或 Cursor，所以没有观察它们是否实际加载这些链接。
 - `AGENTS.override.md` 会挡住全局 `AGENTS.md`。项目说明超过 Codex 的字节上限时，后面的内容会被截断。
 - 清单丢了之后，卸载不会猜测哪些链接该删。
@@ -275,4 +419,5 @@ tests/test-install.sh
 - Stop hook 在命令没配置或脚本出错时放行。Codex 前缀规则只匹配命令开头，挡不住所有 force push 写法。
 - spec-kit 除 Copilot 以外的 `--integration` 值没有逐个核实。`example-skills` 会装上一整组示例，没有看到只装 webapp-testing 的官方命令。superpowers 没有看到「只对当前仓库启用」的官方开关。
 - 上面的 X 帖是通过公开页面读的，不是通过本机的 X 接口。
-- 仓库里没有凭据、私人对话或某台机器专用的路径。
+- deliver 的六个阶段只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
+- 仓库里没有凭据、私人对话或某台机器专用的路径。公司内部的约定放在本机的 `~/.agents/agent-kit.local.md`，不进仓库。

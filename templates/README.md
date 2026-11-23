@@ -4,9 +4,10 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `SPEC.md` | 目标、范围、验收、验证 |
-| `PLAN.md` | 多里程碑时的进度、验收和决策 |
-| `DoD.md` | 从 SPEC 抄出的验收清单 |
+| `SURVEY.md` | deliver-recon 写的摸底：现状、仓库角色、依赖、建议范围和验收样例 |
+| `DESIGN.md` | deliver-design 写的技术方案：背景、目标与验收、影响范围、待决策、方案和联调 |
+| `PLAN.md` | deliver-plan 写的切片、任务、合入顺序和决策 |
+| `DoD.md` | 从验收标准抄出的清单 |
 | `progress.md` | 给下一次会话的进度 |
 | `features.json` | 长任务的功能列表，做完并验证后才把 `passes` 改成 true |
 | `AGENTS.md` | 项目级说明骨架 |
@@ -15,9 +16,8 @@
 | `CURSOR.md` | Cursor 已核实的路径和差异 |
 | `REVIEW.md` | 项目审查标准 |
 | `self-verify.md` | 后端、浏览器、模拟器自检 |
-| `project-map.md` | 单个仓库的只读摸底 |
-| `index.md` | 可复用的短索引，带适用版本和过期条件 |
-| `delivery.md` | 一次交付的三层审查和证据 |
+| `index.md` | 放在多仓库总目录的短索引：仓库、对外契约、依赖，带适用版本和过期条件 |
+| `delivery.md` | 一次交付的三层审查、证据、失败与修复计划和结论 |
 | `cross-repo-contract.md` | 跨仓库接口约定 |
 | `workspace-AGENTS.md` | 多仓库总目录的协作说明，放进去时改名为 `AGENTS.md` |
 | `hooks/` | 默认不启用的 hook 示例 |

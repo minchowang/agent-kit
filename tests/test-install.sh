@@ -175,11 +175,11 @@ grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则�
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
   fail "根 AGENTS.md 含有用户规则标记，可能被误装成全局规则"
 fi
-for item in options spec check-spec review-spec recon deliver cross redteam history handover retro; do
+for item in deliver deliver-recon deliver-design deliver-plan deliver-build deliver-review deliver-verify options cross redteam history handover retro; do
   grep -q "$item" "$ROOT/README.md" || fail "README 没有提到 $item"
 done
 [ ! -d "$ROOT/skills/plan" ] || fail "不应再保留会盖住 /plan 的 skill"
-grep -q 'check-spec' "$ROOT/shared/AGENTS.md" || fail "共享规则没有改用 check-spec"
+grep -q 'deliver-verify' "$ROOT/shared/AGENTS.md" || fail "共享规则没有改用 deliver-verify"
 grep -q '1500' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diff 体量闸门"
 grep -q '一个交付负责人' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少交付负责人"
 grep -q '接口约定' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少接口约定"
@@ -193,10 +193,15 @@ if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
   fail "共享规则不应使用 IMPORTANT"
 fi
 grep -q '瘦身' "$ROOT/skills/retro/SKILL.md" || fail "retro 缺少规则瘦身"
-grep -q 'REVIEW.md' "$ROOT/skills/review-spec/SKILL.md" || fail "review-spec 没有引用 REVIEW.md"
-grep -q 'verification-before-completion' "$ROOT/skills/check-spec/SKILL.md" || fail "check-spec 没有注明来源"
-grep -q '未修改文件' "$ROOT/skills/recon/SKILL.md" || fail "recon 没有写明不改文件"
-for item in project-map.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md; do
+grep -q 'REVIEW.md' "$ROOT/skills/deliver-review/SKILL.md" || fail "deliver-review 没有引用 REVIEW.md"
+grep -q 'verification-before-completion' "$ROOT/skills/deliver-verify/SKILL.md" || fail "deliver-verify 没有注明来源"
+grep -q 'test-driven-development' "$ROOT/skills/deliver-build/SKILL.md" || fail "deliver-build 没有注明来源"
+grep -q '未修改文件' "$ROOT/skills/deliver-recon/SKILL.md" || fail "deliver-recon 没有写明不改文件"
+for item in deliver-recon deliver-design deliver-plan deliver-build deliver-review deliver-verify; do
+  grep -q "$item" "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有列出 $item"
+done
+grep -q 'agent-kit.local.md' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有写本机约定文件"
+for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md; do
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
 grep -q '业务层' "$ROOT/skills/deliver/SKILL.md" || fail "deliver 没有业务层"
@@ -256,11 +261,11 @@ expect_ok "$home" "$install"
 assert_symlink "$home/.codex/AGENTS.md" "$shared"
 assert_symlink "$home/.claude/agent-kit/AGENTS.md" "$shared"
 assert_symlink "$home/.agents/skills/options" "$repo_phys/skills/options"
-assert_symlink "$home/.agents/skills/recon" "$repo_phys/skills/recon"
+assert_symlink "$home/.agents/skills/deliver-recon" "$repo_phys/skills/deliver-recon"
 assert_symlink "$home/.agents/skills/deliver" "$repo_phys/skills/deliver"
-assert_symlink "$home/.claude/skills/spec" "$repo_phys/skills/spec"
-assert_symlink "$home/.claude/skills/check-spec" "$repo_phys/skills/check-spec"
-assert_symlink "$home/.claude/skills/review-spec" "$repo_phys/skills/review-spec"
+assert_symlink "$home/.claude/skills/deliver-design" "$repo_phys/skills/deliver-design"
+assert_symlink "$home/.claude/skills/deliver-verify" "$repo_phys/skills/deliver-verify"
+assert_symlink "$home/.claude/skills/deliver-review" "$repo_phys/skills/deliver-review"
 assert_symlink "$home/.claude/skills/retro" "$repo_phys/skills/retro"
 [ ! -e "$home/.agents/skills/plan" ] && [ ! -L "$home/.agents/skills/plan" ] || fail "首次安装不应留下 plan"
 [ ! -e "$home/.cursor" ] || fail "默认不应创建 Cursor skills 目录"
@@ -436,6 +441,20 @@ if grep -F "$(printf 'link\t%s/.agents/skills/plan' "$retire_home")" "$retire_ho
 fi
 ok "指向本仓库 skills/plan 的旧链接会被移除"
 
+renamed_home="$BASE/renamed home"
+mkdir -p "$renamed_home/.agents/skills" "$renamed_home/.claude/skills"
+for old in spec check-spec review-spec recon; do
+  ln -s "$repo_phys/skills/$old" "$renamed_home/.agents/skills/$old"
+  ln -s "$repo_phys/skills/$old" "$renamed_home/.claude/skills/$old"
+done
+expect_ok "$renamed_home" "$install"
+for old in spec check-spec review-spec recon; do
+  [ ! -L "$renamed_home/.agents/skills/$old" ] || fail "应移除合并前的 $old 链接"
+  [ ! -L "$renamed_home/.claude/skills/$old" ] || fail "Claude 侧合并前的 $old 链接也应移除"
+done
+assert_symlink "$renamed_home/.agents/skills/deliver-recon" "$repo_phys/skills/deliver-recon"
+ok "合并进 deliver 阶段的旧 skill 链接会被移除"
+
 marked="$BASE/old checkout/skills/plan"
 marked_home="$BASE/marked home"
 mkdir -p "$marked" "$marked_home/.agents/skills"
@@ -458,7 +477,7 @@ printf 'USER PLAN\n' > "$user_plan/.agents/skills/plan/SKILL.md"
 expect_ok "$user_plan" "$install"
 [ -d "$user_plan/.agents/skills/plan" ] && [ ! -L "$user_plan/.agents/skills/plan" ] || fail "用户自己的 plan 目录应保留"
 cmp -s "$user_plan/.agents/skills/plan/SKILL.md" <(printf 'USER PLAN\n') || fail "用户 plan 内容被改了"
-assert_symlink "$user_plan/.agents/skills/recon" "$repo_phys/skills/recon"
+assert_symlink "$user_plan/.agents/skills/deliver-recon" "$repo_phys/skills/deliver-recon"
 ok "用户自己的 plan 目录不会被删"
 
 user_link="$BASE/user link home"
@@ -491,17 +510,17 @@ ok "旧 Codex skills 目录里的 plan 链接会被移除，其他 skill 不跟�
 cursor_home="$BASE/cursor home"
 mkdir -p "$cursor_home"
 expect_ok "$cursor_home" "$install" --cursor-skills
-assert_symlink "$cursor_home/.cursor/skills/recon" "$repo_phys/skills/recon"
-assert_symlink "$cursor_home/.agents/skills/recon" "$repo_phys/skills/recon"
+assert_symlink "$cursor_home/.cursor/skills/deliver-recon" "$repo_phys/skills/deliver-recon"
+assert_symlink "$cursor_home/.agents/skills/deliver-recon" "$repo_phys/skills/deliver-recon"
 expect_ok "$cursor_home" "$uninstall"
-[ ! -e "$cursor_home/.cursor/skills/recon" ] || fail "卸载应删除 Cursor skill 链接"
+[ ! -e "$cursor_home/.cursor/skills/deliver-recon" ] || fail "卸载应删除 Cursor skill 链接"
 ok "只有 --cursor-skills 才写入 ~/.cursor/skills"
 
 cursor_keep="$BASE/cursor keep"
-mkdir -p "$cursor_keep/.cursor/skills/recon"
-printf 'CURSOR USER\n' > "$cursor_keep/.cursor/skills/recon/SKILL.md"
+mkdir -p "$cursor_keep/.cursor/skills/deliver-recon"
+printf 'CURSOR USER\n' > "$cursor_keep/.cursor/skills/deliver-recon/SKILL.md"
 expect_code 2 "$cursor_keep" "$install" --cursor-skills
-cmp -s "$cursor_keep/.cursor/skills/recon/SKILL.md" <(printf 'CURSOR USER\n') || fail "Cursor 同名 skill 被覆盖"
+cmp -s "$cursor_keep/.cursor/skills/deliver-recon/SKILL.md" <(printf 'CURSOR USER\n') || fail "Cursor 同名 skill 被覆盖"
 [ ! -e "$cursor_keep/.agents" ] || fail "Cursor 冲突时应整次安装都不改"
 ok "已有 Cursor skill 时不覆盖"
 

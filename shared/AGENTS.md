@@ -6,7 +6,7 @@
 
 ## 执行纪律
 
-- 只做被要求的事，或 SPEC 里写明的范围。范围外的问题只列出来，不改。
+- 只做被要求的事，或方案和验收标准里写明的范围。范围外的问题只列出来，不改。
 - 不加没人要求的依赖，也不顺手重构。
 - 代码和现有约定推不出、而且会改变业务结果时，集中问用户。不要猜业务意图。低风险、可逆的技术细节自己定，并写下来。生产、费用和破坏性操作要单独授权。
 - 范围清楚的小任务直接做。不要为了走流程追问，也不要强行给多套方案。
@@ -34,13 +34,13 @@
 
 ## 何时才用 skill
 
-用户只给业务结果、没点名仓库时，用 deliver 负责这一次交付。它再按需调用别的 skill，用户不必点名，也不必逐步确认。范围清楚的小任务不用 deliver。
+用户只给业务结果、没点名仓库时，用 deliver 负责这一次交付。它默认一路做到首次人工验收，用户不必点名，也不必逐步确认。范围清楚的小任务不用 deliver。
 
-验收还看不清时用 spec。对照验收取证用 check-spec。仓库层对照规格审 diff 用 review-spec。不熟悉的仓库先用 recon，只读。做法之间有真实取舍时用 options。跨领域类比用 cross。方案成形后要找最强反方，用 redteam。判断设计是有意还是历史包袱，用 history。评估接手成本，用 handover。看近期真实 PR 和返工，用 retro。外部 skill 只提供做法，不改变这次的范围和验收，也不要和这里同一职责的 skill 各做一遍。
+用户要一步步来时，按阶段用：deliver-recon 只读摸底，deliver-design 写技术方案和验收，deliver-plan 拆切片和任务，deliver-build 开发，deliver-review 对照方案审 diff，deliver-verify 取证和联调验收。每个阶段跑完就停，由用户决定下一步。做法之间有真实取舍时用 options。跨领域类比用 cross。方案成形后要找最强反方，用 redteam。判断设计是有意还是历史包袱，用 history。评估接手成本，用 handover。看近期真实 PR 和返工，用 retro。外部 skill 只提供做法，不改变这次的范围和验收，也不要和这里同一职责的 skill 各做一遍。
 
-Codex 用 `$deliver`、`$options`、`$spec`、`$check-spec`、`$review-spec`、`$recon`、`$cross`、`$redteam`、`$history`、`$handover`、`$retro`，或 `/skills`。Claude Code 和 Cursor 用同名的 `/` 命令。也可以直接说各 skill 描述里的触发语。
+Codex 用 `$deliver`、`$deliver-recon`、`$deliver-design`、`$deliver-plan`、`$deliver-build`、`$deliver-review`、`$deliver-verify`、`$options`、`$cross`、`$redteam`、`$history`、`$handover`、`$retro`，或 `/skills`。Claude Code 和 Cursor 用同名的 `/` 命令。也可以直接说各 skill 描述里的触发语。
 
-Claude Code 和 Codex 的 `/plan` 是它们自带的计划模式。验收取证不要占用 Claude Code 自带的 `/verify`，那是另一件事；本工具的对应 skill 是 check-spec。
+Claude Code 和 Codex 的 `/plan` 是它们自带的计划模式。验收取证不要占用 Claude Code 自带的 `/verify`，那是另一件事；本工具的对应 skill 是 deliver-verify。
 
 ## 证据
 
