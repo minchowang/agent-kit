@@ -87,7 +87,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
 | --- | --- | --- | --- | --- |
 | `/deliver` | 总入口：一次做完，或恢复进度 | 「你看着做」「接着做 X」「到哪了」 | 全部 | 首次人工验收前 |
 | `/deliver-recon` | 只读摸底：真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只参与联调 | 「先摸底」「涉及哪些仓库」 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
-| `/deliver-design` | 技术方案：结论、背景、目标、影响范围、待决策、方案（整体改动、每个仓库的改动、联调、上线观测与回滚），写完做读者测试和文档检查 | 「先出方案」「写评审稿」「定案」 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
+| `/deliver-design` | 技术方案：结论先行；架构图、时序图和接口清单细到接口与字段，标增、改或复用；各仓库改动按链路顺序写；写完做读者测试和文档检查。单仓库按收缩规则写 | 「先出方案」「写评审稿」「定案」 | `DESIGN.md`、`diagrams/`、`contracts/` | 等你定案 |
 | `/deliver-plan` | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | 「按定案拆」「排一下开发顺序」 | `PLAN.md`、`progress.md` | 等你确认拆解 |
 | `/deliver-build` | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 「开发 S1」「做 T02」 | 各仓库的提交 | 待审查 |
 | `/deliver-review` | 仓库层逐个 PR 对照方案审，跨仓库收口看字段语义、下游影响和版本兼容 | 「审一下」「看看 diff 符不符合方案」 | `delivery.md` 的仓库层和跨仓库收口 | 通过或返工清单 |
@@ -144,7 +144,7 @@ Codex 把 `/` 换成 `$`，例如 `$deliver-recon`。
 
 ### 文档写法
 
-`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 是给人看的交付文档，每一次输出都像第一次就写好的样子：
+`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 是给人看的交付文档，按 `templates/WRITING.md` 写，每一次输出都像第一次就写好的样子：
 
 - 只写最终内容。不留「已更新」「新增」「按评审意见」这类修改痕迹，不保留被否掉的做法、删除线和版本号；定案的结论直接写进正文，过程和决策理由记在 `progress.md` 和 `PLAN.md`。
 - 不用 A1、D1 这类编号标签，引用验收时写它的内容。切片和任务编号只在 `PLAN.md` 和命令里用。
@@ -196,7 +196,7 @@ python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
    超时就不显示。/deliver-design
    ```
 
-   `DESIGN.md` 里写：新增可选字段 `estimated_delivery_at`（时间戳，可为空）；接口约定 `contracts/order-eta.md`；联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑上面四条验收；上线顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；新旧版本组合列出「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」三种会出现的情况和期望行为。
+   `DESIGN.md` 先用架构图交代五个仓库的全貌，再用时序图沿下单主流程走一遍。时序图上每条消息是一次接口调用：`POST /orders`【改】`+estimated_delivery_at`，`GetUser`【复用】，`QueryEta`【增】，`order_created`【改】`+estimated_delivery_at`。各仓库的改动按这条链路的顺序写，从 `web` 到 `analytics`。接口清单和时序图顺序一致，复用的接口也列出来；字段明细写 `estimated_delivery_at` 是可为空的时间戳，旧前端和旧消费者会忽略它。联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑上面四条验收；合入顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；兼容性按改动的接口逐个写「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」时的行为。
 
 3. 看过方案后：
 

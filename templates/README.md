@@ -5,7 +5,8 @@
 | 文件 | 用途 |
 | --- | --- |
 | `SURVEY.md` | deliver-recon 写的摸底：现状、仓库角色、依赖、建议范围和验收样例 |
-| `DESIGN.md` | deliver-design 写的技术方案：背景、目标与验收、影响范围、待决策、方案和联调 |
+| `DESIGN.md` | deliver-design 写的技术方案：结论、背景、目标、影响范围、待决策、方案（整体改动、每个仓库的改动、接口与存储、联调） |
+| `WRITING.md` | 所有交付文档共用的写法，各 skill 开工前读，不复制到项目 |
 | `PLAN.md` | deliver-plan 写的切片、任务、合入顺序和决策 |
 | `DoD.md` | 从验收标准抄出的清单 |
 | `progress.md` | 给下一次会话的进度 |
