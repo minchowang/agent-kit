@@ -8,47 +8,38 @@
 
 ## 痛点分析
 
-下单页现在只显示金额，用户需要预计送达时间来决定是否下单。配送服务已经能算这个时间，订单接口还没有调用它。
+下单页现在只显示金额，用户需要预计送达时间来决定是否下单。
 
 ## 目标
 
 - 下单页在提交前显示预计送达时间。
-- 不做：不改配送服务的计算逻辑。
 
 验收标准：
 
 - 当正常下单时，下单页应该显示预计送达时间，判定方式是接口返回 `estimated_delivery_at` 非空，由真实联调验证。
 - 当配送服务超时时，下单应该成功且不返回该字段，判定方式是下单接口返回成功。
 
-## 整体方案
+## 用例一：下单时显示送达时间
 
 ![架构图](diagrams/architecture.svg)
 
-请求从 `web` 进入 `order-api`，`order-api` 新调用 `delivery-service` 取送达时间。
-
 ![主流程时序图](diagrams/missing.svg)
 
-主流程按下单、查送达时间、返回的顺序进行，超时时不带该字段。
+`order-api` 下单时调用 `QueryEta`，把结果放进 `CreateOrderResp` 返回。
 
 ## 各仓库改动
 
-### order-api：下单时透传送达时间
+| 仓库 | 改什么 | 出现在 |
+| --- | --- | --- |
+| `order-api` | 下单时调用 `QueryEta` | 用例一 |
+| `delivery-service` | 新增 `QueryEta` | 用例一 |
+| `web` | 显示送达时间 | 用例一 |
 
-收到 `web` 的下单请求后调用 `QueryEta`，把结果放进 `CreateOrderResp` 返回。
+## 接口
 
-## 接口、存储与数据口径
-
-接口清单：
-
-| 接口 | 调用方 → 提供方 | 状态 | 涉及字段 | 兼容方式 |
-| --- | --- | --- | --- | --- |
-| `POST /orders` | web → order-api | 改 | 返回送达时间 | 可选字段 |
-| `QueryEta` | order-api → delivery-service | 新加 | 返回送达时间 | 新接口 |
-| `CreateOrderResp` | order-api → web | 改 | 增加送达时间 | 旧前端忽略 |
-
-## 联调
-
-联调在测试环境依次部署 `delivery-service`、`order-api` 和 `web`，跑上面两条验收。
+| 接口 | 调用方 → 提供方 | 新增或改动 | 示例见 |
+| --- | --- | --- | --- |
+| `POST /orders` | web → order-api | 返回送达时间 | 用例一 |
 
 ## 名词解释
 

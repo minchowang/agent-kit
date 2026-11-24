@@ -1,8 +1,6 @@
 # 下单页显示预计送达时间
 
-下单页在提交前显示预计送达时间，配送服务超时时照常下单、不显示这一行。改动涉及 `web`、`order-api` 和 `delivery-service` 三个仓库，评审要拍板的超时处理见「待决策」。
-
-读者是三个仓库的负责人，看「用起来是什么样」和自己仓库的卡片即可。
+下单页在提交前显示预计送达时间，配送服务超时时照常下单、不显示这一行。改动涉及 `web`、`order-api` 和 `delivery-service` 三个仓库。
 
 ## 背景
 
@@ -13,50 +11,62 @@
 - 下单页在提交前显示预计送达时间。
 - 不做：不改配送服务的计算逻辑。
 
-性能与容量要求：日均下单约 20 万次，峰值 300 QPS，送达时间查询的 P99 不超过 80 毫秒。
-
 验收标准：
 
 - 当正常下单时，下单页应该显示预计送达时间，判定方式是接口返回 `estimated_delivery_at` 非空，由真实联调验证。
 - 当配送服务超时时，下单应该成功且不返回该字段，判定方式是下单接口返回成功，由集成测试验证。
 
-## 用起来是什么样
-
-```text
-POST /orders → 200 {"order_id": "o1", "estimated_delivery_at": "2026-11-24T18:30:00+08:00"}
-配送服务超时 → 200 {"order_id": "o2"}
-```
-
-前端拿到空字段时不显示这一行。
-
-## 整体方案
-
-![架构图](diagrams/architecture.svg)
-
-请求从 `web` 进入 `order-api`，`order-api` 新调用 `delivery-service` 取送达时间。因为配送服务已经能算，所以订单接口直接透传结果，代价是多一次下游调用，超时预算 80 毫秒。
+## 方案概览
 
 ![主流程时序图](diagrams/sequence.svg)
 
-主流程按下单、查送达时间、返回的顺序进行，超时时不带该字段。
+请求从 `web` 进入 `order-api`，`order-api` 新调用 `delivery-service` 取送达时间，再把结果带回下单页。样本是用户 u1 下的订单 o1。
+
+## 用例一：下单时显示送达时间
+
+用户 u1 在下单页点提交。
+
+### order-api：查送达时间并透传
+
+```python
+eta = delivery.QueryEta(order, timeout_ms=80)
+resp = CreateOrderResp(order_id=order.id)
+if eta is not None:
+    resp.estimated_delivery_at = eta
+return resp
+```
+
+```text
+请求
+POST /orders {"user_id": "u1", "items": ["sku-1"]}
+
+响应
+{"order_id": "o1", "estimated_delivery_at": "2026-11-24T18:30:00+08:00"}
+```
+
+### 不同情况
+
+| 情况 | 请求或输入 | 响应或结果 |
+| --- | --- | --- |
+| 正常 | 用户 u1 下单 | 返回订单号和送达时间 |
+| 配送服务超时 | `QueryEta` 超过 80 毫秒 | `{"order_id": "o1"}`，不带送达时间 |
 
 ## 各仓库改动
 
-### order-api：下单时透传送达时间
+| 仓库 | 改什么 | 出现在 |
+| --- | --- | --- |
+| `order-api` | 下单时调用 `QueryEta` 并透传结果 | 用例一 · order-api |
+| `delivery-service` | 新增 `QueryEta` 接口 | 用例一 · order-api |
+| `web` | 有送达时间时显示 | 用例一 |
 
-收到 `web` 的下单请求后调用 `QueryEta`，把结果放进 `CreateOrderResp` 返回。测试补在下单接口的集成测试里。
+## 接口
 
-## 接口、存储与数据口径
+| 接口 | 调用方 → 提供方 | 新增或改动 | 示例见 |
+| --- | --- | --- | --- |
+| `POST /orders` | web → order-api | 返回可选的送达时间 | 用例一 · order-api |
+| `QueryEta` | order-api → delivery-service | 新接口 | 用例一 · order-api |
+| `CreateOrderResp` | order-api → web | 增加送达时间 | 用例一 · order-api |
 
-接口清单：
+## 兼容与上线
 
-| 接口 | 调用方 → 提供方 | 状态 | 涉及字段 | 兼容方式 |
-| --- | --- | --- | --- | --- |
-| `POST /orders` | web → order-api | 改 | 返回送达时间 | 可选字段 |
-| `QueryEta` | order-api → delivery-service | 增 | 返回送达时间 | 新接口 |
-| `CreateOrderResp` | order-api → web | 改 | 增加送达时间 | 旧前端忽略 |
-
-`estimated_delivery_at` 是可为空的时间戳，旧前端和旧消费者忽略它。
-
-## 联调
-
-联调在测试环境依次部署 `delivery-service`、`order-api` 和 `web`，跑上面两条验收。
+`estimated_delivery_at` 是可为空的字段，旧前端忽略它。依次部署 `delivery-service`、`order-api` 和 `web`，出问题时关掉 `order-api` 的调用开关。

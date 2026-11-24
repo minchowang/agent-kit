@@ -22,7 +22,7 @@ RULES = [
     ("空表格行", re.compile(r"^\|(\s*\|)+\s*$")),
     ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?<!FY\d\d )(?<!FY\d{4} )(?!(?:C4|D2)(?![A-Za-z0-9]))(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
     ("修改痕迹", re.compile(r"已更新|已修改|已调整|已补充|[（(](新增|更新|修改|删除)[)）]|按评审意见|根据评审意见|原方案|上一版|之前的版本|v\d+\s*版|~~|TODO|TBD|待补充")),
-    ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说|值得深思|值得玩味|引人深思|发人深省|令人深思|不禁要问|好问题|希望(这|以上)?对你有(所)?帮助")),
+    ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说|总之|简而言之|一句话总结|总结一下|概括来说|值得深思|值得玩味|引人深思|发人深省|令人深思|不禁要问|好问题|希望(这|以上)?对你有(所)?帮助")),
     ("中文夹半角标点", re.compile(rf"[{CJK}][,;:!?]|[,;:!?][{CJK}]")),
     ("空标题", re.compile(r"^#+\s.*(核心价值|痛点|亮点|抓手)")),
     ("标题编号", re.compile(r"^#{1,6}\s*([一二三四五六七八九十]+、|第[一二三四五六七八九十\d]+[章节步刀条]|其[一二三四五六七八九十]|[一二三四五六七八九十\d]+(板斧|刀))")),
@@ -30,6 +30,8 @@ RULES = [
     ("状态行", re.compile(r"^(状态|更新)[:：]")),
 ]
 CONTRAST = re.compile(r"不是[^。；\n]{1,20}?而是|(看似|表面上)[^。；\n]{1,20}?实则|不在[^。；\n]{1,20}?而在|你以为[^。；\n]{1,20}?其实")
+SKELETON = re.compile(r"首先.{0,300}?其次.{0,300}?最后", re.S)
+BOLD = re.compile(r"\*\*[^*\n]+\*\*")
 BOLD_COLON = re.compile(r"^\s*(?:[-*]\s*)?\*\*[^*\n]+(?:\*\*\s*[：:]|[：:]\*\*)")
 EMPTY_SECTION = re.compile(r"^(无|暂无|不涉及|N/A)[。.]?$")
 LONG_PARAGRAPH = 250
@@ -43,10 +45,9 @@ DIAGRAM_EXT = (".mmd", ".svg", ".puml", ".board.json")
 # 每种文档允许的章节：(标题, 是否必选)，按出现顺序排列。
 STRUCTURE = {
     "DESIGN.md": {
-        ("", 2): [("背景", 1), ("名词解释", 0), ("目标", 1), ("用起来是什么样", 1), ("核心设计(：.+)?", 0),
-                  ("整体方案", 1), ("各仓库改动|改动", 1), ("接口、存储与数据口径", 0),
-                  ("容量、成本与稳定性", 0), ("安全与合规", 0), ("联调", 0), ("上线、观测与回滚", 0),
-                  ("待决策", 0), ("备选方案", 0), ("风险", 0), ("排期", 0)],
+        ("", 2): [("背景", 1), ("名词解释", 0), ("目标", 1), ("方案概览", 1), ("用例.+", 1),
+                  ("各仓库改动|改动", 1), ("接口", 0), ("兼容与上线", 0), ("待决策", 0),
+                  ("备选方案", 0), ("风险", 0), ("排期", 0)],
     },
     "SURVEY.md": {
         ("", 2): [("结论", 1), ("目标与线索", 1), ("现状怎么跑", 1), ("仓库", 1), ("对外接口", 0),
@@ -138,6 +139,28 @@ def section(lines, title, level=2):
     return lines[start:] if start is not None else []
 
 
+def spans(lines, level=2):
+    marks = [(i, m.group(2)) for i, line in enumerate(lines)
+             for m in [re.match(r"^(#{1,6})\s+(.*?)\s*$", line)] if m and len(m.group(1)) <= level]
+    out = []
+    for k, (i, title) in enumerate(marks):
+        if re.match(r"^#{%d}\s" % level, lines[i]):
+            end = marks[k + 1][0] if k + 1 < len(marks) else len(lines)
+            out.append((title, i + 1, end))
+    return out
+
+
+def first_table(raw):
+    rows = []
+    for row in raw:
+        if row.strip().startswith("|"):
+            cells = row.strip().strip("|").replace("\\|", "\0").split("|")
+            rows.append([c.replace("\0", "|").strip() for c in cells])
+        elif rows:
+            break
+    return (rows[0], rows[2:]) if len(rows) >= 2 else None
+
+
 def table_after(raw, label):
     for i, line in enumerate(raw):
         if line.strip().startswith(label):
@@ -175,7 +198,16 @@ def check_design(found, raw, lines, folder):
     for no, line in enumerate(section(lines, "目标"), 1):
         if line.lstrip().startswith("- 当") and ("判定方式" not in line or "验证" not in line):
             found.append((0, "验收不完整", line.strip()[:40]))
-    inventory = table_after(raw, "接口清单")
+    blocks = spans(lines)
+    for title, start, end in blocks:
+        if not title.startswith("用例"):
+            continue
+        body = raw[start:end]
+        if not any(l.lstrip().startswith(("```", "~~~")) for l in body):
+            found.append((start, "用例缺示例", f"{title}：每一步要有伪代码或请求、响应示例"))
+        if not any(re.match(r"^#{3,}\s+不同情况\s*$", l) for l in lines[start:end]):
+            found.append((start, "用例缺示例", f"{title}：末尾要有「不同情况」表"))
+    inventory = next((first_table(raw[start:end]) for title, start, end in blocks if title == "接口"), None)
     names = {}
     if inventory:
         header, rows = inventory
@@ -183,7 +215,7 @@ def check_design(found, raw, lines, folder):
         for row in rows:
             name = clean_name(row[0]) if row else ""
             state = row[col] if col is not None and col < len(row) else ""
-            if state not in STATES:
+            if col is not None and state not in STATES:
                 found.append((0, "接口状态", f"{name}：{state}"))
             names[name] = state
     sources = ["\n".join(raw)]
@@ -195,16 +227,16 @@ def check_design(found, raw, lines, folder):
     for text in sources:
         for m in MARK.finditer(text):
             name, state = clean_name(m.group(1)), m.group(2)
-            if not names:
-                found.append((0, "缺接口清单", f"图上标了 {name}【{state}】"))
+            if not names and state != "复用":
+                found.append((0, "缺接口表", f"图上标了 {name}【{state}】，「接口」一节没有表"))
                 break
             hit = name if name in names else next((k for k in names if k and (contains(name, k) or contains(k, name))), None)
             if hit is None and state == "复用":
                 continue
             if hit is None:
-                found.append((0, "图与清单不一致", f"{name} 不在接口清单"))
-            elif names[hit] != state:
-                found.append((0, "图与清单不一致", f"{name} 图上是{state}，清单是{names[hit]}"))
+                found.append((0, "图与清单不一致", f"{name} 不在接口表"))
+            elif names[hit] and names[hit] != state:
+                found.append((0, "图与清单不一致", f"{name} 图上是{state}，接口表是{names[hit]}"))
 
 
 def check_length(found, lines):
@@ -373,6 +405,11 @@ def check(path, use_external=True):
     contrast = CONTRAST.findall("\n".join(lines))
     if len(contrast) > 2:
         found.append((0, "不是X而是Y", f"出现 {len(contrast)} 次"))
+    if SKELETON.search("\n".join(lines)):
+        found.append((0, "首先其次最后", "按内容本身的顺序写，不套「首先……其次……最后」"))
+    for no, line in enumerate(lines, 1):
+        if not line.lstrip().startswith("|") and len(BOLD.findall(line)) > 1:
+            found.append((no, "加粗过多", "一段话最多加粗一处"))
     bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
     if len(bold) >= 3:
         found.append((bold[0], "加粗冒号排比", f"{len(bold)} 行"))
@@ -387,7 +424,7 @@ def check(path, use_external=True):
     if kind == "DESIGN.md":
         check_design(found, raw, lines, folder)
         check_diagrams(found, folder)
-    if kind in ("DESIGN.md", "SURVEY.md"):
+    if kind == "SURVEY.md":
         check_scale(found, kind, lines)
     check_images(found, raw, folder)
     if use_external:

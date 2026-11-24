@@ -246,7 +246,7 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-che
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
   fail "doc-check 应拦住带痕迹的文档"
 fi
-for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 加粗冒号排比 空章节 段落过长; do
+for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 首先其次最后 加粗过多 加粗冒号排比 空章节 段落过长; do
   grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '文档写法' "$ROOT/skills/dev/SKILL.md" || fail "dev 缺少文档写法"
@@ -256,7 +256,7 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-che
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
   fail "doc-check 应拦住结构和清单不一致的技术方案"
 fi
-for item in 模板外章节 缺少章节 章节顺序 缺概述 进展 验收不完整 接口状态 图与清单不一致 图片不存在 规模 图样式; do
+for item in 模板外章节 缺少章节 章节顺序 缺概述 进展 用例缺示例 验收不完整 图与清单不一致 图片不存在 图样式; do
   grep -q "\[$item\]" "$BASE/doc-check-design.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
