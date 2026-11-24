@@ -75,7 +75,7 @@ description: 研发的总入口：为业务需求定位改动仓库，跨仓库�
 
 ## 文档写法
 
-`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 按 `templates/WRITING.md` 写：只写最终内容，不留修改痕迹和编号标签，结论先行，写完通读、做读者测试并跑 doc-check。
+`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 按 `templates/WRITING.md` 写：只写最终内容，不留修改痕迹和编号标签，最有用的信息放在文首，写完通读、做读者测试并跑 doc-check。
 
 ## 步骤
 

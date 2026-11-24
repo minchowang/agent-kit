@@ -3,7 +3,7 @@
 
 用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
 目录只检查其中的 SURVEY.md、DESIGN.md 和 delivery.md，跳过以点开头的目录（例如 .last）。
-也可以直接检查 .mmd 和 .svg；检查 DESIGN.md 时一并检查同级 diagrams/ 里的图是否用了统一样式。
+也可以直接检查 .mmd、.svg、.puml 和 .board.json；检查 DESIGN.md 时一并检查同级 diagrams/ 里的图是否用了统一样式。
 不存在的路径提示后跳过。
 """
 import functools
@@ -37,15 +37,16 @@ URL = re.compile(r"<https?://[^>]*>|\(https?://[^)]*\)|https?://\S+")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 MARK = re.compile(r":\s*([^:【\n]+?)\s*【(增|改|复用)】")
 STATES = {"增", "改", "复用"}
+PROGRESS = re.compile(r"本地提交|本地验证|worktree|已验证|已跑通|已取证|待取证|未取证|\d+\s*个(?:测试|用例)?\s*通过")
+DIAGRAM_EXT = (".mmd", ".svg", ".puml", ".board.json")
 
 # 每种文档允许的章节：(标题, 是否必选)，按出现顺序排列。
 STRUCTURE = {
     "DESIGN.md": {
-        ("", 2): [("结论", 1), ("背景", 1), ("名词解释", 0), ("目标", 1), ("影响范围", 1),
-                  ("待决策", 0), ("方案", 1), ("排期", 0)],
-        ("方案", 3): [("整体改动", 1), ("每个仓库的改动|改动", 1), ("接口、存储与数据口径", 0),
-                      ("容量、成本与稳定性", 0), ("安全与合规", 0), ("联调", 0),
-                      ("上线、观测与回滚", 0), ("备选方案", 0), ("风险", 0)],
+        ("", 2): [("背景", 1), ("名词解释", 0), ("目标", 1), ("用起来是什么样", 1), ("核心设计(：.+)?", 0),
+                  ("整体方案", 1), ("各仓库改动|改动", 1), ("接口、存储与数据口径", 0),
+                  ("容量、成本与稳定性", 0), ("安全与合规", 0), ("联调", 0), ("上线、观测与回滚", 0),
+                  ("待决策", 0), ("备选方案", 0), ("风险", 0), ("排期", 0)],
     },
     "SURVEY.md": {
         ("", 2): [("结论", 1), ("目标与线索", 1), ("现状怎么跑", 1), ("仓库", 1), ("对外接口", 0),
@@ -162,6 +163,15 @@ def contains(text, part):
 
 
 def check_design(found, raw, lines, folder):
+    hs = headings(lines)
+    first = next((no for no, level, _ in hs if level == 2), len(lines) + 1)
+    top = next((no for no, level, _ in hs if level == 1), 0)
+    if not any(l.strip() for l in lines[top:first - 1]):
+        found.append((0, "缺概述", "标题下先写两三句概述，再开始第一节"))
+    for no, line in enumerate(lines, 1):
+        m = PROGRESS.search(line)
+        if m:
+            found.append((no, "进展", f"{m.group(0)}：方案只写目标状态，进展写进 progress.md"))
     for no, line in enumerate(section(lines, "目标"), 1):
         if line.lstrip().startswith("- 当") and ("判定方式" not in line or "验证" not in line):
             found.append((0, "验收不完整", line.strip()[:40]))
@@ -180,7 +190,7 @@ def check_design(found, raw, lines, folder):
     diagrams = os.path.join(folder, "diagrams")
     if os.path.isdir(diagrams):
         for name in sorted(os.listdir(diagrams)):
-            if name.endswith(".mmd"):
+            if name.endswith((".mmd", ".puml")):
                 sources.append(open(os.path.join(diagrams, name), encoding="utf-8").read())
     for text in sources:
         for m in MARK.finditer(text):
@@ -189,6 +199,8 @@ def check_design(found, raw, lines, folder):
                 found.append((0, "缺接口清单", f"图上标了 {name}【{state}】"))
                 break
             hit = name if name in names else next((k for k in names if k and (contains(name, k) or contains(k, name))), None)
+            if hit is None and state == "复用":
+                continue
             if hit is None:
                 found.append((0, "图与清单不一致", f"{name} 不在接口清单"))
             elif names[hit] != state:
@@ -243,7 +255,7 @@ def norm_color(value):
 
 @functools.lru_cache(maxsize=None)
 def palette():
-    text = "".join(open(os.path.join(STYLE_DIR, n), encoding="utf-8").read() for n in ("style.css", "mermaid.json"))
+    text = "".join(open(os.path.join(STYLE_DIR, n), encoding="utf-8").read() for n in ("style.css", "mermaid.json", "whiteboard.json"))
     return {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
 
 
@@ -251,7 +263,18 @@ def check_diagram(path):
     found, name = [], os.path.basename(path)
     text = open(path, encoding="utf-8").read()
     body = re.sub(r"agent-kit:style-begin.*?agent-kit:style-end", "", text, flags=re.S)
-    if path.endswith(".mmd"):
+    colors = COLOR.findall(body)
+    if path.endswith(".puml"):
+        if re.search(r"defaultFontName", text, re.I):
+            found.append((0, "图样式", f"{name}：不写字体设置，飞书画板解析不了"))
+        if re.search(r"^\s*skinparam\s+\w+\s*\{", text, re.M):
+            found.append((0, "图样式", f"{name}：不写块状 skinparam，参与方颜色直接写在那一行"))
+        colors = re.findall(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|#[A-Za-z]+\b", body)
+    elif path.endswith(".board.json"):
+        if "waypoints" in text:
+            found.append((0, "图样式", f"{name}：只用 dagre 自动布局，不手写途经点"))
+        colors = re.findall(r"#[0-9a-fA-F]{3,8}\b", body)
+    elif path.endswith(".mmd"):
         if re.search(r"%%\{\s*init", text):
             found.append((0, "图样式", f"{name}：不在图里改主题，主题统一用 templates/diagrams/mermaid.json"))
         if re.search(r"^\s*style\s", text, re.M):
@@ -261,7 +284,7 @@ def check_diagram(path):
             found.append((0, "图样式", f"{name}：没有套用统一样式，运行 scripts/render-diagram.py"))
         if re.search(r"\sstyle\s*=", body):
             found.append((0, "图样式", f"{name}：用样式类，不写 style 属性"))
-    for color in sorted({norm_color(c) for c in COLOR.findall(body) if not c.lower().startswith("url(")} - palette() - NEUTRAL):
+    for color in sorted({norm_color(c) for c in colors if not c.lower().startswith("url(")} - palette() - NEUTRAL):
         found.append((0, "图样式", f"{name}：{color} 不在统一色板"))
     return found
 
@@ -273,7 +296,7 @@ def check_diagrams(found, folder):
     names = sorted(os.listdir(diagrams))
     stems = {os.path.splitext(n)[0] for n in names if n.endswith(".mmd")}
     for n in names:
-        if n.endswith(".mmd") or (n.endswith(".svg") and os.path.splitext(n)[0] not in stems):
+        if n.endswith((".mmd", ".puml", ".board.json")) or (n.endswith(".svg") and os.path.splitext(n)[0] not in stems):
             found += check_diagram(os.path.join(diagrams, n))
 
 
@@ -331,7 +354,7 @@ def mermaid_syntax(found, path):
 
 
 def check(path, use_external=True):
-    if path.endswith((".mmd", ".svg")):
+    if path.endswith(DIAGRAM_EXT):
         found = check_diagram(path)
         if use_external and path.endswith(".mmd"):
             mermaid_syntax(found, path)

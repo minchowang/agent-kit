@@ -1,0 +1,18 @@
+{
+  "canvas": {"fillColor": "#faf9f5", "borderColor": "#b4b2a9", "borderWidth": 1, "borderRadius": 12},
+  "group": {"fillColor": "#f1efe8", "borderColor": "#b4b2a9", "borderWidth": 1, "borderDash": "dashed", "borderRadius": 12, "clusterTitleColor": "#3d3d3a"},
+  "shape": {"borderWidth": 2, "borderRadius": 8, "fontSize": 14, "textColor": "#141413"},
+  "roles": {
+    "entry": {"fillColor": "#ece9f7", "borderColor": "#7c6bc4"},
+    "process": {"fillColor": "#e3f1ef", "borderColor": "#3f8f85"},
+    "control": {"fillColor": "#f9e6df", "borderColor": "#d0694a"},
+    "store": {"fillColor": "#efeeea", "borderColor": "#8a8880"},
+    "note": {"fillColor": "#fbf0d9", "borderColor": "#c08a1e"}
+  },
+  "states": {
+    "new": {"borderColor": "#3a8a55", "borderWidth": 3},
+    "changed": {"borderColor": "#c08a1e", "borderWidth": 3},
+    "untouched": {"fillColor": "#faf9f5", "borderColor": "#b4b2a9", "textColor": "#73726c"}
+  },
+  "connector": {"lineColor": "#73726c", "lineWidth": 2, "lineShape": "polyline"}
+}

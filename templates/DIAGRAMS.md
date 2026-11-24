@@ -9,7 +9,7 @@
 | 正文里三五个节点的流程、状态或局部关系 | ASCII | 正文代码块 |
 | 流程、时序、状态、ER | Mermaid | `diagrams/*.mmd`，用 `scripts/render-diagram.py` 出 SVG 和 PNG |
 | 正式的架构图、数据链路图、泳道图和血缘图 | SVG | 从 `templates/diagrams/skeleton.svg` 开始写，只用样式类，用 `scripts/render-diagram.py` 套样式并导出 PNG |
-| 发到协作文档 | Mermaid 或 PlantUML | 写进文档的画板，源码同时留在 `diagrams/` |
+| 发到飞书文档 | Mermaid、PlantUML，兜底用画板 DSL | 见下面的「发到飞书」，源码同时留在 `diagrams/` |
 | UML、BPMN、C4、ArchiMate 这类标准建模 | PlantUML；C4 也可以用 Mermaid 的 C4 图 | 本机没有渲染器时导入画板出图 |
 | 数据 | 先用表格；要看趋势或分布时画柱状图或折线图 | 画板的图表场景，或本机约定的工具 |
 
@@ -24,7 +24,7 @@ classDef control fill:#f9e6df,stroke:#d0694a
 classDef store fill:#efeeea,stroke:#8a8880
 classDef new stroke:#3a8a55,stroke-width:2.5px
 classDef changed stroke:#c08a1e,stroke-width:2.5px
-classDef untouched opacity:0.45
+classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c
 ```
 
 - SVG 只写几何和类名，不写颜色、字体和 `style` 属性。可用的类：
@@ -60,6 +60,23 @@ classDef untouched opacity:0.45
 
 - 源文件和导出图放在一起，改图只改源文件再重新导出。
 - 导出后打开图片看一遍：先看全图，再放大文字最密的地方。沿主线和每条分支走到结果，核对箭头方向、表名和字段，文字没有重叠或被截断。
-- 写进画板之后导出一次预览图核对；覆盖已有画板之前先问用户。
+
+## 发到飞书
+
+飞书文档里的图都写成画板，不上传图片。图片在飞书里改不了，评审者想挪一个节点也得找作者重画。
+
+| 图 | 写法 | 写进文档 |
+| --- | --- | --- |
+| 流程图、架构图、数据流图 | Mermaid，`diagrams/*.mmd` | `<whiteboard type="mermaid" path="@./diagrams/x.mmd">` |
+| 时序图 | PlantUML，`diagrams/*.puml` | `<whiteboard type="plantuml" path="@./diagrams/x.puml">` |
+| Mermaid 排不好的泳道图、血缘图 | 画板 DSL，`diagrams/*.board.json` | 先插入空白画板，再用 whiteboard-cli 转成 OpenAPI 格式写入 |
+
+三种写法写进去都是画板的原生节点，节点可以拖动；Mermaid 和 PlantUML 还能在画板里打开代码改。几处飞书和本地渲染不一样的地方：
+
+- Mermaid 的 `classDef` 填充色和边框色会保留，`opacity` 不生效，所以「不涉及」用上面的灰底类，不用半透明。连线一律是飞书默认的黑色。
+- PlantUML 不写字体设置，`skinparam defaultFontName` 会让整张图解析失败。块状的 `skinparam xxx { }` 和大部分配色不生效，参与方的颜色直接写在那一行，例如 `participant "存储服务" as S #efeeea`。
+- 画板 DSL 只用 `dagre` 自动布局，只声明节点之间怎么连，不手写坐标和途经点；手算的坐标在文字变长后会让箭头悬空。颜色按 `templates/diagrams/whiteboard.json` 的角色取值，不用画板自带的色板。
+
+写进去之后逐张核对：`whiteboard +export --output-type raw` 导出节点结构，出现图片节点说明有一部分没转成可编辑节点，改写法重写；再导出预览图，看箭头是否连到正确的节点、文字有没有被截断。覆盖已有画板之前先问用户。
 
 C4 的分层改写自 Simon Brown 的 C4 模型：<https://c4model.com>。

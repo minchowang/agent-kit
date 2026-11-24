@@ -2,7 +2,7 @@
 
 ## 结论
 
-请评审者确认配送服务超时时的处理方式。推荐超时不返回送达时间，下单照常完成，代价是少量订单看不到这一行。
+请评审者确认配送服务超时时的处理方式。本地提交已验证超时分支，可以先联调。
 
 ## 背景
 
@@ -12,39 +12,31 @@
 
 ## 目标
 
-下单页在提交前显示预计送达时间。
-
-不做：
-
-- 不改配送服务的计算逻辑。
+- 下单页在提交前显示预计送达时间。
+- 不做：不改配送服务的计算逻辑。
 
 验收标准：
 
 - 当正常下单时，下单页应该显示预计送达时间，判定方式是接口返回 `estimated_delivery_at` 非空，由真实联调验证。
 - 当配送服务超时时，下单应该成功且不返回该字段，判定方式是下单接口返回成功。
 
-
-改动涉及 `web`、`order-api` 和 `delivery-service` 三个仓库，负责人见 SURVEY。订单消息的下游 `analytics` 不改，它忽略未知字段。
-
-## 方案
-
-### 整体改动
+## 整体方案
 
 ![架构图](diagrams/architecture.svg)
 
-请求从 `web` 进入 `order-api`，`order-api` 新调用 `delivery-service` 取送达时间。因为配送服务已经能算，所以订单接口直接透传结果，代价是多一次下游调用，超时预算 80 毫秒。
+请求从 `web` 进入 `order-api`，`order-api` 新调用 `delivery-service` 取送达时间。
 
 ![主流程时序图](diagrams/missing.svg)
 
 主流程按下单、查送达时间、返回的顺序进行，超时时不带该字段。
 
-### 每个仓库的改动
+## 各仓库改动
 
-#### order-api：下单时透传送达时间
+### order-api：下单时透传送达时间
 
-收到 `web` 的下单请求后调用 `QueryEta`，把结果放进 `CreateOrderResp` 返回。测试补在下单接口的集成测试里。
+收到 `web` 的下单请求后调用 `QueryEta`，把结果放进 `CreateOrderResp` 返回。
 
-### 接口、存储与数据口径
+## 接口、存储与数据口径
 
 接口清单：
 
@@ -54,9 +46,7 @@
 | `QueryEta` | order-api → delivery-service | 新加 | 返回送达时间 | 新接口 |
 | `CreateOrderResp` | order-api → web | 改 | 增加送达时间 | 旧前端忽略 |
 
-`estimated_delivery_at` 是可为空的时间戳，旧前端和旧消费者忽略它。
-
-### 联调
+## 联调
 
 联调在测试环境依次部署 `delivery-service`、`order-api` 和 `web`，跑上面两条验收。
 

@@ -5,7 +5,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | `SURVEY.md` | dev-explore 写的摸底：现状、仓库角色、依赖、建议范围和验收样例 |
-| `DESIGN.md` | dev-design 写的技术方案：结论、背景、目标、影响范围、待决策、方案（整体改动、每个仓库的改动、接口、存储与数据口径、容量、成本与稳定性、安全与合规、联调、上线、观测与回滚、备选方案、风险），不涉及的可选章节整节删掉 |
+| `DESIGN.md` | dev-design 写的技术方案：标题下的概述，背景、目标、用起来是什么样、核心设计、整体方案、各仓库改动（改动总览、沿一条数据走一遍、仓库卡片）、接口、存储与数据口径、容量、成本与稳定性、安全与合规、联调、上线、观测与回滚、待决策、备选方案、风险，不涉及的可选章节整节删掉 |
 | `POSTMORTEM.md` | dev-retro 写的事故复盘 |
 | `RCA.md` | dev-rca 写的排障报告 |
 | `RUNBOOK.md` | dev-runbook 写的运维手册 |
@@ -14,7 +14,7 @@
 | `RESEARCH.md` | work-research 写的调研 |
 | `WRITING.md` | 所有交付文档共用的写法，各 skill 开工前读，不复制到项目 |
 | `DIAGRAMS.md` | 画图时选格式和画法，不复制到项目 |
-| `diagrams/` | 统一的图样式：Mermaid 主题、SVG 样式表和骨架，由 `scripts/render-diagram.py` 使用 |
+| `diagrams/` | 统一的图样式：Mermaid 主题、SVG 样式表和骨架，由 `scripts/render-diagram.py` 使用；`whiteboard.json` 是飞书画板 DSL 按角色取的颜色 |
 | `PLAN.md` | dev-plan 写的切片、任务、合入顺序和决策 |
 | `DoD.md` | 从验收标准抄出的清单 |
 | `progress.md` | 给下一次会话的进度 |
