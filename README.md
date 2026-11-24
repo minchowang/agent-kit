@@ -86,7 +86,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 | `/dev` | 交付、接着做、进度 | 一次做完，或从 `progress.md` 恢复 | 全部 | 首次人工验收前 |
 | `/dev-explore` | 摸底 explore | 只读查清真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只联调 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
 | `/dev-design` | 方案 design | 结论先行；架构图、时序图和接口清单细到接口与字段，标增、改或复用；各仓库改动按链路顺序写 | `DESIGN.md`、`diagrams/`、`contracts/` | 建议评审方案 |
-| `/dev-review` | 评审 review | 多 agent 交叉预审方案或代码，至少一个视角交给另一个模型，逐条核实后分级 | `reviews/`，代码评审包括仓库层和跨仓库收口 | 必须改的退回；方案评审后等你定案 |
+| `/dev-review` | 评审 review | 多 agent 交叉预审方案或代码，至少一个视角交给另一个模型，逐条核实后分级；也审远端 MR、处理评审意见 | `reviews/`，代码评审包括仓库层和跨仓库收口 | 必须改的退回；方案评审后等你定案 |
 | `/dev-plan` | 拆解 plan | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | `PLAN.md`、`progress.md` | 等你确认拆解 |
 | `/dev-build` | 开发 build | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 各仓库的提交 | 待评审 |
 | `/dev-verify` | 联调 verify | 逐条取证，在测试环境跑真实链路，记录实际生效的版本和配置 | `delivery.md` 的业务层、证据和结论 | 通过、partial 或 blocked |
