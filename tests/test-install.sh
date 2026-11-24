@@ -197,15 +197,20 @@ if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
   fail "共享规则不应使用 IMPORTANT"
 fi
 grep -q '瘦身' "$ROOT/skills/dev-retro/SKILL.md" || fail "dev-retro 缺少规则瘦身"
-for dir in "$ROOT"/skills/dev-*/; do
+for dir in "$ROOT"/skills/dev-*/ "$ROOT"/skills/work-*/; do
   name=$(basename "$dir")
   grep -q '^disable-model-invocation: true$' "$dir/SKILL.md" || fail "$name 应只能手动调用"
   grep -q 'allow_implicit_invocation: false' "$dir/agents/openai.yaml" || fail "$name 应关闭 Codex 隐式调用"
 done
-if grep -q 'disable-model-invocation' "$ROOT/skills/dev/SKILL.md"; then
-  fail "dev 应保留自动触发"
-fi
-grep -q 'allow_implicit_invocation: true' "$ROOT/skills/dev/agents/openai.yaml" || fail "dev 应允许 Codex 隐式调用"
+for hub in dev work; do
+  if grep -q 'disable-model-invocation' "$ROOT/skills/$hub/SKILL.md"; then
+    fail "$hub 应保留自动触发"
+  fi
+  grep -q 'allow_implicit_invocation: true' "$ROOT/skills/$hub/agents/openai.yaml" || fail "$hub 应允许 Codex 隐式调用"
+done
+for item in work-report work-digest work-research work-watch; do
+  grep -q "$item" "$ROOT/skills/work/SKILL.md" || fail "work 没有列出 $item"
+done
 grep -q 'REVIEW.md' "$ROOT/skills/dev-review/SKILL.md" || fail "dev-review 没有引用 REVIEW.md"
 grep -q 'verification-before-completion' "$ROOT/skills/dev-verify/SKILL.md" || fail "dev-verify 没有注明来源"
 grep -q 'test-driven-development' "$ROOT/skills/dev-build/SKILL.md" || fail "dev-build 没有注明来源"
@@ -214,7 +219,7 @@ for item in dev-explore dev-design dev-plan dev-build dev-review dev-verify; do
   grep -q "$item" "$ROOT/skills/dev/SKILL.md" || fail "dev 没有列出 $item"
 done
 grep -q 'agent-kit.local.md' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有写本机约定文件"
-for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md data-checks.sql data-diff.sql; do
+for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md data-checks.sql data-diff.sql REPORT.md DIGEST.md RESEARCH.md; do
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
 grep -q '业务层' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有业务层"

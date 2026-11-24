@@ -9,6 +9,9 @@
 | `POSTMORTEM.md` | dev-retro 写的事故复盘 |
 | `RCA.md` | dev-rca 写的排障报告 |
 | `RUNBOOK.md` | dev-runbook 写的运维手册 |
+| `REPORT.md` | work-report 写的日报、周报和阶段汇报 |
+| `DIGEST.md` | work-digest 写的会议和讨论整理 |
+| `RESEARCH.md` | work-research 写的调研 |
 | `WRITING.md` | 所有交付文档共用的写法，各 skill 开工前读，不复制到项目 |
 | `PLAN.md` | dev-plan 写的切片、任务、合入顺序和决策 |
 | `DoD.md` | 从验收标准抄出的清单 |

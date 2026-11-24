@@ -38,6 +38,8 @@
 
 其余命令只能手动调用：dev-explore 摸底，dev-design 写技术方案，dev-review 多 agent 交叉评审方案或代码，dev-plan 拆切片和任务，dev-build 开发，dev-verify 联调验收，dev-options 对比做法和找最强反方，dev-audit 看历史包袱和接手成本，dev-retro 复盘，dev-rca 排障报告，dev-runbook 运维手册。也可以写成 `/dev 方案`、`/dev review` 这样的动作，由 dev 路由。外部 skill 只提供做法，不改变这次的范围和验收，也不要和这里同一职责的 skill 各做一遍。
 
+用户要汇报、整理会议和群消息、调研或定期盯住某件事时，用 work。它只收集、整理和起草，发消息、建文档、建任务之前先给用户看。手动命令有 work-report、work-digest、work-research、work-watch，也可以写成 `/work 周报`。工作中发现要改代码或数据，转给 dev。
+
 Codex 用 `$dev` 或 `$dev-design` 这样的写法，或 `/skills`。Claude Code 和 Cursor 用同名的 `/` 命令。
 
 Claude Code 和 Codex 的 `/plan` 是它们自带的计划模式。验收取证不要占用 Claude Code 自带的 `/verify`，那是另一件事；本工具的对应 skill 是 dev-verify。
