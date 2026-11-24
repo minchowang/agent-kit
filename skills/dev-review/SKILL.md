@@ -23,7 +23,7 @@ disable-model-invocation: true
 
 开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md`、`SURVEY.md`、`index.md` 和待审任务。需要时读被审仓库根目录和改动目录里的 `AGENTS.md` 或 `CLAUDE.md`。只读代码，只写交付目录里的 `reviews/` 和总目录的 `index.md`。
 
-1. 取评审对象：方案评审取 `DESIGN.md` 和 `diagrams/`；代码评审相对任务的目标分支取完整 diff，不依赖开发时的自述。
+1. 取评审对象：方案评审取 `DESIGN.md` 和 `diagrams/`；代码评审先 `git fetch`，再相对最新的 `origin/<目标分支>` 取完整 diff，不依赖开发时的自述。
 2. 派审查者：每个审查者是一个没看过实现过程的新子任务，只给它评审对象、DESIGN、验收标准、被审仓库的 `AGENTS.md` 或 `CLAUDE.md` 和 `REVIEW.md`（如果有）以及仓库的读权限，各自只看一个视角。单仓库的小改派 1 个，综合所有视角；跨仓库派 3 到 4 个，最多 4 个：
    - 方案评审：架构与取舍（按 dev-options 的「最强反方」找能推翻方案的证据）；契约与兼容（接口清单、字段明细、新旧版本组合是否自洽，复用的接口是不是真的不用改）；数据与稳定性（口径、回溯、容量、回滚）；读者（按 `templates/WRITING.md` 的读者测试，问题必须包含「为什么不用更直接的做法」）。
    - 代码评审：正确性与边界（逐条核对 DESIGN 的不变量在 diff 里是否仍成立，找出被多处共用的可变状态，每条问题写出后果，例如资损、重复计数或数据错；顺带看性能：N+1 查询、没有上限的查询或循环、热路径上的平方级复杂度、缺索引、连接和文件句柄泄漏）；契约与下游影响（下面第 4、5 步，并跑 `scripts/change-check.py`，它报出的不兼容变更要在 PR 描述里写明）；仓库约定与可维护性（下面第 3 步）；安全（先按入口列出应有的控制：鉴权、限流、超时、幂等、请求大小上限、审计日志，再逐项找缺的；然后看注入、越权、SSRF、路径穿越、不安全的反序列化和代码里的密钥；仓库已经配了 gosec、semgrep、bandit 这类工具的先跑一遍）。性能和安全两项的清单改写自 anthropics/knowledge-work-plugins 的 engineering 插件，许可证 Apache-2.0：<https://github.com/anthropics/knowledge-work-plugins>
