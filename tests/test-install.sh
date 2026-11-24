@@ -630,6 +630,17 @@ expect_ok "$legacy_plan" "$install"
 assert_symlink "$legacy_plan/.agents/skills/dev-options" "$repo_phys/skills/dev-options"
 ok "旧 Codex skills 目录里的 plan 链接会被移除，其他 skill 不跟着装进去"
 
+skip_home="$BASE/skip codex home"
+mkdir -p "$skip_home/.codex"
+printf 'MY RULES\n' > "$skip_home/.codex/AGENTS.md"
+expect_ok "$skip_home" "$install" --skip-codex-rules
+cmp -s "$skip_home/.codex/AGENTS.md" <(printf 'MY RULES\n') || fail "--skip-codex-rules 不应改动 Codex 的 AGENTS.md"
+[ -f "$skip_home/.agent-kit/manifest" ] || fail "--skip-codex-rules 时也应写好安装清单"
+assert_symlink "$skip_home/.agents/skills/dev" "$repo_phys/skills/dev"
+expect_ok "$skip_home" "$uninstall"
+cmp -s "$skip_home/.codex/AGENTS.md" <(printf 'MY RULES\n') || fail "卸载不应改动用户自己的 Codex AGENTS.md"
+ok "--skip-codex-rules 不碰用户自己的 Codex 规则"
+
 cursor_home="$BASE/cursor home"
 mkdir -p "$cursor_home"
 expect_ok "$cursor_home" "$install" --cursor-skills

@@ -74,6 +74,7 @@ agent-kit 仓库 ──install.sh──┐
 - 自带安装和升级命令的工具 skill，用它自己的命令装到 `~/.agents/skills`，不手改，也不复制到别处，否则升级只更新其中一份。
 - 不用第三方 skill 管理器再存一份副本。备份放 `~/.agents/backups`，不留在 skills 目录里，否则会被当成同名 skill 再扫一遍。
 - 不想让某个 skill 自动触发时关调用，不删链接：Claude Code 用 `settings.json` 的 `skillOverrides`，Codex 用 skill 里 `agents/openai.yaml` 的 `allow_implicit_invocation: false`。`config.toml` 的 `[[skills.config]]` 设 `enabled = false` 会整个禁用 skill，连手动调用也不行。
+- 个人规则也只留一份，放在 `~/.agents/AGENTS.md`。Claude Code 的 `~/.claude/CLAUDE.md` 只写导入：`@` 你的个人规则，再加安装脚本追加的 agent-kit 导入块。Codex 的全局 `AGENTS.md` 不支持导入，做成指向 `~/.agents/AGENTS.md` 的软链接，在里面写一行开工前先读 agent-kit 的 `shared/AGENTS.md`；安装时加 `--skip-codex-rules --import-into-existing`，脚本就不会去替换它。
 - 删掉或改名 skill 之后查一次断链：
 
 ```bash
@@ -239,7 +240,9 @@ python3 scripts/render-diagram.py deliveries/<slug>/diagrams
 
 文字规则管不住的地方，交给能跑的检查：
 
-- `scripts/change-check.py` 在仓库里对比目标分支和当前工作区，列出依赖大版本升级（go.mod、Maven、Gradle、npm、pip）、proto 和 thrift 删字段或改类型、删接口方法、表删列、改列类型或改分区，以及超时、重试、并发这类参数的变化和只改了格式的文件。有不兼容变更、提交说明和 PR 描述里都没写「不兼容」或「breaking」时退出码为 1。它逐行匹配，结果是候选提示，漏报时以项目自己的 schema 检查为准。dev-build 收尾和 dev-review 审代码时都会跑。
+- `scripts/change-check.py` 在仓库里对比目标分支和当前工作区，列出依赖大版本升级（go.mod、Maven、Gradle、npm、pip）、proto 和 thrift 删字段或改类型、删接口方法、表删列、改列类型或改分区，以及超时、重试、并发这类参数的变化和只改了格式的文件。有不兼容变更、提交说明和 PR 描述里都没写「不兼容」或「breaking」时退出码为 1。dev-build 收尾和 dev-review 审代码时都会跑。
+
+  它逐行匹配，结果是候选提示，漏报时以项目自己的 schema 检查为准。
 
 ```bash
 python3 scripts/change-check.py --repo /path/to/repo --base origin/main --note pr.md
@@ -497,6 +500,7 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 | `./scripts/install.sh --cursor-skills` | 额外链接到 `$HOME/.cursor/skills` |
 | `./scripts/install.sh --hooks-into DIR` | 把 hook 示例复制进已存在的项目目录 |
 | `./scripts/install.sh --home DIR` | 安装到别的主目录。目录必须已经存在 |
+| `./scripts/install.sh --skip-codex-rules` | 不管理 Codex 的全局 `AGENTS.md`，它是你自己维护的文件或链接时用 |
 | `./scripts/install.sh --codex-home DIR` | 指定 Codex 家目录，默认 `$CODEX_HOME` 或 `$HOME/.codex` |
 | `./scripts/uninstall.sh` | 按清单撤销。没有清单就不删 |
 

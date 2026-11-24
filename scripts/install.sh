@@ -33,6 +33,8 @@ usage() {
   --backup-and-link          已有 AGENTS.md 或同名 skill 时，先移走备份，再建立链接。
                              也用于移走符号链接形式的 CLAUDE.md，再新建导入文件。
   --relink                   已有链接指向另一份带本工具标记的规则或 skill 时，改指当前仓库。
+  --skip-codex-rules         不管理 Codex 的全局 AGENTS.md。它已经是你自己维护的文件或链接时用，
+                             共享规则改由你在那份文件里引用。
   --legacy-codex-skills      额外链接到 $CODEX_HOME/skills。当前 Codex 仍会扫描这里，
                              可能和 $HOME/.agents/skills 里的同名 skill 同时出现。
   --cursor-skills            额外链接到 $HOME/.cursor/skills。Cursor 已经会读
@@ -52,6 +54,7 @@ DO_BACKUP=0
 DO_RELINK=0
 DO_LEGACY=0
 DO_CURSOR=0
+SKIP_CODEX_RULES=0
 DRY=0
 HOOKS_INTO=""
 
@@ -85,6 +88,10 @@ while [ $# -gt 0 ]; do
       ;;
     --cursor-skills)
       DO_CURSOR=1
+      shift
+      ;;
+    --skip-codex-rules)
+      SKIP_CODEX_RULES=1
       shift
       ;;
     --hooks-into)
@@ -773,7 +780,9 @@ info "Codex skills：$CODEX_SKILLS"
 info "Claude 规则：$CLAUDE_FILE"
 info "Claude skills：$CLAUDE_SKILLS"
 
-if unsafe_dir "$CODEX_HOME_DIR"; then
+if [ "$SKIP_CODEX_RULES" -eq 1 ]; then
+  plan_line "不管理 Codex 规则：$CODEX_AGENTS"
+elif unsafe_dir "$CODEX_HOME_DIR"; then
   :
 else
   preflight_link codex-agents "$CODEX_AGENTS" "$SHARED" rules
