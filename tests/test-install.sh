@@ -628,10 +628,24 @@ expect_ok "$hooks_home" "$uninstall"
 [ -f "$hooks_proj/.codex/hooks.json" ] || fail "卸载不应删除项目里的 hook 副本"
 ok "hook 示例按项目复制，不覆盖已有文件，卸载也不删除"
 
-python3 -m json.tool "$ROOT/templates/hooks/claude/settings.example.json" >/dev/null
-python3 -m json.tool "$ROOT/templates/hooks/codex/hooks.example.json" >/dev/null
-python3 -m json.tool "$ROOT/templates/hooks/cursor/hooks.example.json" >/dev/null
-ok "hook 示例是合法 JSON"
+for example in claude/settings.example.json codex/hooks.example.json cursor/hooks.example.json; do
+    [ -f "$ROOT/templates/hooks/$example" ] || fail "缺少 hook 示例 $example"
+done
+
+python3 - "$ROOT" <<'PYJSON'
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+for directory in ("skills", "templates"):
+    for path in sorted((root / directory).rglob("*.json")):
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            sys.exit(f"{path.relative_to(root)}: {error}")
+PYJSON
+ok "Skill 资源和模板可以解析为 JSON"
 
 hook="$ROOT/templates/hooks/stop-verify.sh"
 bash -n "$hook"
