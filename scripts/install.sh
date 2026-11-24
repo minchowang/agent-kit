@@ -449,7 +449,7 @@ symlink_ancestor() {
   local path=$1
   local cur
   cur=$(dirname "$path")
-  while [ "$cur" != "/" ] && [ "$cur" != "." ]; do
+  while [ "$cur" != "$HOOKS_INTO" ] && [ "$cur" != "/" ] && [ "$cur" != "." ]; do
     if [ -L "$cur" ]; then
       return 0
     fi

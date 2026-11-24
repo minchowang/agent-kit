@@ -13,6 +13,8 @@
 | `DIGEST.md` | work-digest 写的会议和讨论整理 |
 | `RESEARCH.md` | work-research 写的调研 |
 | `WRITING.md` | 所有交付文档共用的写法，各 skill 开工前读，不复制到项目 |
+| `DIAGRAMS.md` | 画图时选格式和画法，不复制到项目 |
+| `diagrams/` | 统一的图样式：Mermaid 主题、SVG 样式表和骨架，由 `scripts/render-diagram.py` 使用 |
 | `PLAN.md` | dev-plan 写的切片、任务、合入顺序和决策 |
 | `DoD.md` | 从验收标准抄出的清单 |
 | `progress.md` | 给下一次会话的进度 |

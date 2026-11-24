@@ -50,6 +50,26 @@ ls -l "$HOME/.claude/skills"
 ./tests/test-install.sh
 ```
 
+### 本机 skill 放在哪
+
+每个 skill 只留一份实体，放在 `~/.agents/skills`；各客户端的 skill 目录只放指向它的软链接。
+
+```text
+agent-kit 仓库 ──install.sh──┐
+工具自带的安装命令 ──────────┼──>  ~/.agents/skills/<名字>  ──软链接──>  ~/.claude/skills
+自己写的 skill ──────────────┘                                          其他客户端的 skills 目录
+```
+
+- agent-kit 的 skill 实体在仓库里，改仓库、跑 `install.sh`，不改链接目标。
+- 自带安装和升级命令的工具 skill，用它自己的命令装到 `~/.agents/skills`，不手改，也不复制到别处，否则升级只更新其中一份。
+- 不用第三方 skill 管理器再存一份副本。备份放 `~/.agents/backups`，不留在 skills 目录里，否则会被当成同名 skill 再扫一遍。
+- 不想让某个 skill 自动触发时关调用，不删链接：Claude Code 用 `settings.json` 的 `skillOverrides`，Codex 用 skill 里 `agents/openai.yaml` 的 `allow_implicit_invocation: false`，或 `config.toml` 的 `[[skills.config]]`。
+- 删掉或改名 skill 之后查一次断链：
+
+```bash
+find ~/.agents/skills ~/.claude/skills ~/.codex/skills -maxdepth 1 -type l ! -exec test -e {} \; -print
+```
+
 ## 日常小任务
 
 范围清楚就直接做，不必先写方案，也不必出三套方案。
@@ -183,11 +203,12 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
 ```
 
-它查四类问题：
+它查五类问题：
 
 - 写法：占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、状态行、空章节、「不是 X 而是 Y」过多、加粗冒号排比、超过 250 字的段落。
 - 结构：按文件名识别 SURVEY、DESIGN 和 delivery，检查必选章节、章节顺序和模板外章节。
 - 一致性：技术方案的每条验收有判定方式和验证层级；接口清单的状态只能是增、改或复用；时序图上标了状态的接口必须在接口清单里，状态一致；引用的图片存在。摸底的「规模」和方案的「性能与容量要求」必须有数字或写待确认，方案里标了「假设」的数字要放进「待决策」。
+- 图样式：方案 `diagrams/` 里的 Mermaid 不在图里改主题，SVG 套用了统一样式、不写 `style` 属性，两者都不用色板以外的颜色。
 - 外部工具：装了 autocorrect 时查中英文排版，装了 mmdc 时查 `diagrams/` 下 Mermaid 的语法。没装时打印安装命令并跳过，不算失败：
 
 ```bash
@@ -198,7 +219,15 @@ brew install autocorrect
 npm install -g @mermaid-js/mermaid-cli
 ```
 
-传目录时只检查其中的 SURVEY、DESIGN 和 delivery，`--recent 120` 只查最近两小时改过的。要让每次结束前都强制检查，把它写进 Stop hook 的验证命令，见 `templates/hooks/README.md`。结论是否先行、因果是否成立这类问题由读者测试检查。
+传目录时只检查其中的 SURVEY、DESIGN 和 delivery，`--recent 120` 只查最近两小时改过的。
+
+图的颜色、字体和线型放在 `templates/diagrams/`，不由模型决定，换一个模型画出来还是同一套样式。选什么格式、怎么画见 `templates/DIAGRAMS.md`。出图用：
+
+```bash
+python3 scripts/render-diagram.py deliveries/<slug>/diagrams
+```
+
+`.mmd` 按统一主题渲染出 SVG 和 PNG，手写的 SVG 先写入统一样式再导出 PNG。需要 mmdc 和 rsvg-convert，没装时打印安装命令并跳过。要让每次结束前都强制检查，把它写进 Stop hook 的验证命令，见 `templates/hooks/README.md`。结论是否先行、因果是否成立这类问题由读者测试检查。
 
 改了文档的某一处，不管是你直接改的还是评审意见，agent 会按 `templates/WRITING.md` 的「改动之后全文同步」找出改动点，把受影响的章节一起改：改了接口，就同步时序图、接口清单、字段明细、对应仓库的改动、兼容性和验收；改了范围，就同步结论、不做、验收、影响范围和风险。图和清单对不上会被 doc-check 拦住。
 
@@ -489,12 +518,14 @@ skills/work-watch/SKILL.md        巡检和每日简报
 skills/work-oncall/SKILL.md       答疑和工单
 skills/work-data/SKILL.md         取数和指标分析
 templates/                        摸底、方案、计划、交付、复盘、排障、手册、写作规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
+templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样式表和骨架
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
 scripts/uninstall.sh
 scripts/doc-check.py              交付文档检查
 scripts/change-check.py           不兼容变更和参数变化检查
+scripts/render-diagram.py         按统一样式出图
 tests/test-install.sh
 ```
 

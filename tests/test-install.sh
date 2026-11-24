@@ -164,6 +164,24 @@ for path in sorted((root / "skills").glob("*/SKILL.md")):
     for heading in ("## 何时使用", "## 何时不用", "## 步骤", "## 可验证输出"):
         if heading not in text:
             errors.append(f"{path} 缺少 {heading}")
+    if not (path.parent / "agents" / "openai.yaml").is_file():
+        errors.append(f"{path.parent.name} 缺少 agents/openai.yaml")
+import re
+docs = sorted((root / "skills").glob("*/SKILL.md")) + sorted((root / "skills").glob("*/references/*.md")) + sorted((root / "templates").glob("*.md")) + [root / "shared" / "AGENTS.md"]
+for path in docs:
+    text = path.read_text(encoding="utf-8")
+    for ref in sorted(set(re.findall(r"`((?:templates|scripts)/[\w./-]+\.\w+)`", text))):
+        if not (root / ref).exists():
+            errors.append(f"{path.relative_to(root)} 引用了不存在的 {ref}")
+    skill_dir = path.parent if path.name == "SKILL.md" else path.parent.parent
+    for ref in sorted(set(re.findall(r"`(references/[\w./-]+\.md)`", text))):
+        if not (skill_dir / ref).exists():
+            errors.append(f"{path.relative_to(root)} 引用了不存在的 {ref}")
+    if path.parent.name == "templates":
+        continue
+    for ref in re.findall(r"\]\((?!https?://|#)([^)\s]+)\)", text):
+        if not (path.parent / ref.split("#")[0]).exists():
+            errors.append(f"{path.relative_to(root)} 的链接指向不存在的 {ref}")
 if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
@@ -219,7 +237,7 @@ for item in dev-explore dev-design dev-plan dev-build dev-review dev-verify; do
   grep -q "$item" "$ROOT/skills/dev/SKILL.md" || fail "dev 没有列出 $item"
 done
 grep -q 'agent-kit.local.md' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有写本机约定文件"
-for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md data-checks.sql data-diff.sql REPORT.md DIGEST.md RESEARCH.md; do
+for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md data-checks.sql data-diff.sql REPORT.md DIGEST.md RESEARCH.md DIAGRAMS.md; do
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
 grep -q '业务层' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有业务层"
@@ -237,7 +255,7 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-che
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
   fail "doc-check 应拦住结构和清单不一致的技术方案"
 fi
-for item in 模板外章节 缺少章节 章节顺序 验收不完整 接口状态 图与清单不一致 图片不存在 规模; do
+for item in 模板外章节 缺少章节 章节顺序 验收不完整 接口状态 图与清单不一致 图片不存在 规模 图样式; do
   grep -q "\[$item\]" "$BASE/doc-check-design.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
@@ -246,6 +264,17 @@ mkdir -p "$last_dir/.last"
 cp "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" "$last_dir/.last/DESIGN.md"
 python3 "$ROOT/scripts/doc-check.py" --no-external "$last_dir" "$BASE/no such dir" >/dev/null 2>&1 || fail "doc-check 应跳过 .last 和不存在的路径"
 python3 "$ROOT/scripts/doc-check.py" --help >/dev/null || fail "doc-check --help 应正常退出"
+for item in mermaid.json style.css skeleton.svg; do
+  [ -f "$ROOT/templates/diagrams/$item" ] || fail "缺少统一图样式 $item"
+done
+python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/templates/diagrams/skeleton.svg" >/dev/null || fail "骨架图应通过样式检查"
+python3 "$ROOT/scripts/render-diagram.py" --help >/dev/null || fail "render-diagram --help 应正常退出"
+render_dir="$BASE/render dir"
+mkdir -p "$render_dir"
+printf '<svg xmlns="http://www.w3.org/2000/svg"/>\n' > "$render_dir/plain.svg"
+python3 "$ROOT/scripts/render-diagram.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
+python3 "$ROOT/scripts/doc-check.py" --no-external "$render_dir/plain.svg" >/dev/null || fail "render-diagram 应把统一样式写进 SVG"
+ok "统一图样式"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
 
 cc_repo="$BASE/change check repo"

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <style>/* agent-kit:style-begin */
+/* agent-kit:style-end */</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="960" height="540"/>
+  <text class="title" x="32" y="40">图名：一句话说明这张图回答什么</text>
+  <text class="subtitle" x="32" y="62">视角和范围；数据来源或版本</text>
+
+  <rect class="node entry" x="64" y="120" width="160" height="56" rx="6"/>
+  <text x="144" y="153" text-anchor="middle">入口</text>
+  <rect class="node process new" x="400" y="120" width="160" height="56" rx="6"/>
+  <text x="480" y="153" text-anchor="middle">处理（新增）</text>
+  <rect class="node store" x="736" y="120" width="160" height="56" rx="6"/>
+  <text x="816" y="153" text-anchor="middle">存储</text>
+  <path class="flow" d="M224,148 L398,148"/>
+  <text class="label" x="311" y="140" text-anchor="middle">接口名</text>
+  <path class="flow" d="M560,148 L734,148"/>
+  <text class="label" x="647" y="140" text-anchor="middle">表名或 Topic</text>
+
+  <g transform="translate(32,460)">
+    <text class="label strong" x="0" y="0">图例</text>
+    <rect class="node entry" x="0" y="12" width="20" height="12" rx="2"/><text class="label" x="26" y="22">入口</text>
+    <rect class="node process" x="80" y="12" width="20" height="12" rx="2"/><text class="label" x="106" y="22">处理</text>
+    <rect class="node control" x="160" y="12" width="20" height="12" rx="2"/><text class="label" x="186" y="22">调度</text>
+    <rect class="node store" x="240" y="12" width="20" height="12" rx="2"/><text class="label" x="266" y="22">存储</text>
+    <rect class="node new" x="320" y="12" width="20" height="12" rx="2"/><text class="label" x="346" y="22">新增</text>
+    <rect class="node changed" x="400" y="12" width="20" height="12" rx="2"/><text class="label" x="426" y="22">改动</text>
+    <path class="flow" d="M480,18 L520,18"/><text class="label" x="526" y="22">数据流</text>
+    <path class="ctrl" d="M590,18 L630,18"/><text class="label" x="636" y="22">控制流</text>
+    <path class="read" d="M700,18 L740,18"/><text class="label" x="746" y="22">读取</text>
+  </g>
+</svg>

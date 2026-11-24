@@ -3,6 +3,7 @@
 
 用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
 目录只检查其中的 SURVEY.md、DESIGN.md 和 delivery.md，跳过以点开头的目录（例如 .last）。
+也可以直接检查 .mmd 和 .svg；检查 DESIGN.md 时一并检查同级 diagrams/ 里的图是否用了统一样式。
 不存在的路径提示后跳过。
 """
 import json
@@ -18,7 +19,7 @@ CJK = "一-鿿"
 RULES = [
     ("占位符", re.compile(rf"<(?:[^<>\s][^<>\n]*)?[{CJK}](?:[^<>\n]*[^<>\s])?>")),
     ("空表格行", re.compile(r"^\|(\s*\|)+\s*$")),
-    ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
+    ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?!C4(?![A-Za-z0-9]))(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
     ("修改痕迹", re.compile(r"已更新|已修改|已调整|已补充|已删除|[（(](新增|更新|修改|删除)[)）]|修订|按评审意见|根据评审意见|原方案|上一版|之前的版本|v\d+\s*版|~~|TODO|TBD|待补充")),
     ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说|值得深思|值得玩味|引人深思|发人深省|令人深思|不禁要问|好问题|希望(这|以上)?对你有(所)?帮助")),
     ("中文夹半角标点", re.compile(rf"[{CJK}][,;:!?]|[,;:!?][{CJK}]")),
@@ -208,6 +209,43 @@ def check_scale(found, kind, lines):
         found.append((0, "规模", "标了假设的数字没有放进「待决策」"))
 
 
+STYLE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "diagrams")
+COLOR = re.compile(r"(?:fill|stroke|color|background)\s*[:=]\s*[\"']?(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b")
+
+
+def palette():
+    text = "".join(open(os.path.join(STYLE_DIR, n), encoding="utf-8").read() for n in ("style.css", "mermaid.json"))
+    return {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
+
+
+def check_diagram(path):
+    found, name = [], os.path.basename(path)
+    text = open(path, encoding="utf-8").read()
+    body = re.sub(r"agent-kit:style-begin.*?agent-kit:style-end", "", text, flags=re.S)
+    if path.endswith(".mmd"):
+        if re.search(r"%%\{\s*init", text):
+            found.append((0, "图样式", f"{name}：不在图里改主题，主题统一用 templates/diagrams/mermaid.json"))
+    else:
+        if "agent-kit:style-begin" not in text:
+            found.append((0, "图样式", f"{name}：没有套用统一样式，运行 scripts/render-diagram.py"))
+        if re.search(r"\sstyle\s*=", body):
+            found.append((0, "图样式", f"{name}：用样式类，不写 style 属性"))
+    for color in sorted({c.lower() for c in COLOR.findall(body)} - palette()):
+        found.append((0, "图样式", f"{name}：{color} 不在统一色板"))
+    return found
+
+
+def check_diagrams(found, folder):
+    diagrams = os.path.join(folder, "diagrams")
+    if not os.path.isdir(diagrams):
+        return
+    names = sorted(os.listdir(diagrams))
+    stems = {os.path.splitext(n)[0] for n in names if n.endswith(".mmd")}
+    for n in names:
+        if n.endswith(".mmd") or (n.endswith(".svg") and os.path.splitext(n)[0] not in stems):
+            found += check_diagram(os.path.join(diagrams, n))
+
+
 def check_images(found, raw, folder):
     for no, line in enumerate(raw, 1):
         for target in IMAGE.findall(line):
@@ -257,6 +295,8 @@ def external(found, path, folder):
 
 
 def check(path, use_external=True):
+    if path.endswith((".mmd", ".svg")):
+        return check_diagram(path)
     raw = open(path, encoding="utf-8").read().splitlines()
     lines = strip_code(raw)
     folder = os.path.dirname(os.path.abspath(path))
@@ -283,6 +323,7 @@ def check(path, use_external=True):
         check_structure(found, kind, lines)
     if kind == "DESIGN.md":
         check_design(found, raw, lines, folder)
+        check_diagrams(found, folder)
     if kind in ("DESIGN.md", "SURVEY.md"):
         check_scale(found, kind, lines)
     check_images(found, raw, folder)
