@@ -426,13 +426,20 @@ preflight_retired() {
 apply_retired() {
   local key=$1
   local dest=$2
-  local name action
+  local name action backup
   action=$(get_action "$key")
   [ "$action" = "retire" ] || return 0
   name=$(basename "$dest")
   if [ -L "$dest" ] && managed_retired_link "$dest" "$name"; then
     rm "$dest"
     info "已移除本工具管理的旧链接：$dest"
+    backup=$(awk -F '\t' -v p="$dest" '$1 == p { b = $2 } END { print b }' "$WORK/backups")
+    if [ -n "$backup" ] && { [ -e "$backup" ] || [ -L "$backup" ]; }; then
+      mv "$backup" "$dest"
+      awk -F '\t' -v p="$dest" '$1 != p' "$WORK/backups" > "$WORK/backups.next"
+      mv "$WORK/backups.next" "$WORK/backups"
+      info "已放回当初移走的同名内容：$dest"
+    fi
   else
     die "旧链接在执行前变了，已停止：$dest"
   fi

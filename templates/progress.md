@@ -8,8 +8,14 @@
 | --- | --- |
 | SURVEY.md | draft / ready |
 | DESIGN.md | draft / in-review / approved |
+| reviews/design.md | returned / passed |
 | PLAN.md | planned / confirmed |
-| delivery.md | in-progress / passed / partial / failed |
+| reviews/code-<任务>.md | returned / passed |
+| delivery.md | in-progress / passed / partial / blocked |
+
+## 推进方式
+
+一次做完、分阶段或按定案做，写一个。
 
 ## 版本
 

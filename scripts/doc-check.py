@@ -2,7 +2,8 @@
 """检查交付文档里机械可查的问题，有问题时退出码为 1。
 
 用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
-目录只检查其中的 SURVEY.md、DESIGN.md 和 delivery.md。
+目录只检查其中的 SURVEY.md、DESIGN.md 和 delivery.md，跳过以点开头的目录（例如 .last）。
+不存在的路径提示后跳过。
 """
 import json
 import os
@@ -15,17 +16,17 @@ import time
 
 CJK = "一-鿿"
 RULES = [
-    ("占位符", re.compile(rf"<[^<>\n]*[{CJK}][^<>\n]*>")),
+    ("占位符", re.compile(rf"<(?:[^<>\s][^<>\n]*)?[{CJK}](?:[^<>\n]*[^<>\s])?>")),
     ("空表格行", re.compile(r"^\|(\s*\|)+\s*$")),
-    ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])")),
+    ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
     ("修改痕迹", re.compile(r"已更新|已修改|已调整|已补充|已删除|[（(](新增|更新|修改|删除)[)）]|修订|按评审意见|根据评审意见|原方案|上一版|之前的版本|v\d+\s*版|~~|TODO|TBD|待补充")),
     ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说")),
     ("中文夹半角标点", re.compile(rf"[{CJK}][,;:!?]|[,;:!?][{CJK}]")),
     ("空标题", re.compile(r"^#+\s.*(核心价值|痛点|亮点|抓手)")),
     ("状态行", re.compile(r"^(状态|更新)[:：]")),
 ]
-CONTRAST = re.compile(r"不是[^。；，,\n]{1,20}?而是")
-BOLD_COLON = re.compile(r"^\s*(?:[-*]\s*)?\*\*[^*\n]+\*\*\s*[：:]")
+CONTRAST = re.compile(r"不是[^。；\n]{1,20}?而是")
+BOLD_COLON = re.compile(r"^\s*(?:[-*]\s*)?\*\*[^*\n]+(?:\*\*\s*[：:]|[：:]\*\*)")
 EMPTY_SECTION = re.compile(r"^(无|暂无|不涉及|N/A)[。.]?$")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 MARK = re.compile(r":\s*([^:【\n]+?)\s*【(增|改|复用)】")
@@ -164,7 +165,7 @@ def check_design(found, raw, lines, folder):
             if not names:
                 found.append((0, "缺接口清单", f"图上标了 {name}【{state}】"))
                 break
-            hit = next((k for k in names if k and (k in name or name in k)), None)
+            hit = name if name in names else next((k for k in names if k and (k in name or name in k)), None)
             if hit is None:
                 found.append((0, "图与清单不一致", f"{name} 不在接口清单"))
             elif names[hit] != state:
@@ -236,10 +237,6 @@ def check(path, use_external=True):
     bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
     if len(bold) >= 3:
         found.append((bold[0], "加粗冒号排比", f"{len(bold)} 行"))
-    body = [line for line in lines if line.strip() and not line.startswith("#")]
-    table = [line for line in body if line.lstrip().startswith("|")]
-    if body and len(table) / len(body) > 0.5:
-        found.append((0, "表格过多", f"表格行占正文 {len(table)}/{len(body)}"))
     for no, line in enumerate(lines, 1):
         if line.startswith("#"):
             rest = [l.strip() for l in lines[no:] if l.strip()]
@@ -259,8 +256,11 @@ def collect(args, recent):
     files = []
     for arg in args:
         if os.path.isdir(arg):
-            for root, _, names in os.walk(arg):
+            for root, dirs, names in os.walk(arg):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
                 files += [os.path.join(root, n) for n in sorted(names) if n in STRUCTURE]
+        elif not os.path.exists(arg):
+            print(f"提示：{arg} 不存在，已跳过。", file=sys.stderr)
         else:
             files.append(arg)
     if recent:
@@ -277,6 +277,9 @@ def main(argv):
             recent = int(next(it, "0"))
         elif arg == "--no-external":
             use_external = False
+        elif arg in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
         else:
             args.append(arg)
     if not args:

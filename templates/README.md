@@ -5,7 +5,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | `SURVEY.md` | dev-explore 写的摸底：现状、仓库角色、依赖、建议范围和验收样例 |
-| `DESIGN.md` | dev-design 写的技术方案：结论、背景、目标、影响范围、待决策、方案（整体改动、每个仓库的改动、接口与存储、联调） |
+| `DESIGN.md` | dev-design 写的技术方案：结论、背景、目标、影响范围、待决策、方案（整体改动、每个仓库的改动、接口、存储与数据口径、联调） |
 | `POSTMORTEM.md` | dev-retro 写的事故复盘 |
 | `RCA.md` | dev-rca 写的排障报告 |
 | `RUNBOOK.md` | dev-runbook 写的运维手册 |
@@ -21,7 +21,7 @@
 | `REVIEW.md` | 项目审查标准 |
 | `self-verify.md` | 后端、浏览器、模拟器自检 |
 | `index.md` | 放在多仓库总目录的短索引：仓库、对外契约、依赖，带适用版本和过期条件 |
-| `delivery.md` | 一次交付的三层审查、证据、失败与修复计划和结论 |
+| `delivery.md` | 一次交付的三层审查、证据、失败与修复和结论 |
 | `cross-repo-contract.md` | 跨仓库接口约定 |
 | `workspace-AGENTS.md` | 多仓库总目录的协作说明，放进去时改名为 `AGENTS.md` |
 | `hooks/` | 默认不启用的 hook 示例 |

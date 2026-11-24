@@ -175,8 +175,12 @@ grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则�
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
   fail "根 AGENTS.md 含有用户规则标记，可能被误装成全局规则"
 fi
-for item in dev dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-options dev-audit dev-retro dev-rca dev-runbook; do
+# shellcheck source=../scripts/lib.sh
+. "$ROOT/scripts/lib.sh"
+[ "$(printf '%s\n' $SKILL_NAMES | sort | tr '\n' ' ')" = "$(ls "$ROOT/skills" | sort | tr '\n' ' ')" ] || fail "SKILL_NAMES 与 skills/ 目录不一致"
+for item in $SKILL_NAMES; do
   grep -q "$item" "$ROOT/README.md" || fail "README 没有提到 $item"
+  case " $RETIRED_SKILL_NAMES " in *" $item "*) fail "$item 同时在退役名单里" ;; esac
 done
 [ ! -d "$ROOT/skills/plan" ] || fail "不应再保留会盖住 /plan 的 skill"
 grep -q 'dev-verify' "$ROOT/shared/AGENTS.md" || fail "共享规则没有改用 dev-verify"
@@ -232,6 +236,11 @@ for item in 模板外章节 缺少章节 章节顺序 验收不完整 接口状�
   grep -q "\[$item\]" "$BASE/doc-check-design.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
+last_dir="$BASE/doc-check last"
+mkdir -p "$last_dir/.last"
+cp "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" "$last_dir/.last/DESIGN.md"
+python3 "$ROOT/scripts/doc-check.py" --no-external "$last_dir" "$BASE/no such dir" >/dev/null 2>&1 || fail "doc-check 应跳过 .last 和不存在的路径"
+python3 "$ROOT/scripts/doc-check.py" --help >/dev/null || fail "doc-check --help 应正常退出"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
 grep -q '仓库层' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有仓库层"
 grep -q '跨仓库收口' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有跨仓库收口"
@@ -482,6 +491,21 @@ for old in spec check-spec review-spec recon deliver deliver-recon options retro
 done
 assert_symlink "$renamed_home/.agents/skills/dev-explore" "$repo_phys/skills/dev-explore"
 ok "合并进 dev 阶段的旧 skill 链接会被移除"
+
+restore_home="$BASE/restore home"
+mkdir -p "$restore_home/.agents/skills" "$restore_home/.agent-kit"
+restore_bak="$restore_home/.agents/skills/retro.agent-kit-bak.1"
+mkdir -p "$restore_bak"
+printf 'USER RETRO\n' > "$restore_bak/SKILL.md"
+ln -s "$repo_phys/skills/retro" "$restore_home/.agents/skills/retro"
+printf '%s\nbackup\t%s\t%s\n' "$MANIFEST_HEADER" "$restore_home/.agents/skills/retro" "$restore_bak" > "$restore_home/.agent-kit/manifest"
+expect_ok "$restore_home" "$install"
+[ -d "$restore_home/.agents/skills/retro" ] && [ ! -L "$restore_home/.agents/skills/retro" ] || fail "退役 retro 后应放回用户原来的 retro"
+[ ! -e "$restore_bak" ] || fail "放回后不应留下备份目录"
+if grep -qF "$restore_bak" "$restore_home/.agent-kit/manifest"; then
+  fail "放回后清单不应再记录这个备份"
+fi
+ok "退役旧名时放回当初移走的用户同名 skill"
 
 marked="$BASE/old checkout/skills/plan"
 marked_home="$BASE/marked home"
