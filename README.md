@@ -184,9 +184,9 @@ python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
 
 它查四类问题：
 
-- 写法：占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、状态行、空章节、「不是 X 而是 Y」过多、加粗冒号排比、表格过多。
+- 写法：占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、状态行、空章节、「不是 X 而是 Y」过多、加粗冒号排比。
 - 结构：按文件名识别 SURVEY、DESIGN 和 delivery，检查必选章节、章节顺序和模板外章节。
-- 一致性：技术方案的每条验收有判定方式和验证层级；接口清单的状态只能是增、改或复用；时序图上标了状态的接口必须在接口清单里，状态一致；引用的图片存在。
+- 一致性：技术方案的每条验收有判定方式和验证层级；接口清单的状态只能是增、改或复用；时序图上标了状态的接口必须在接口清单里，状态一致；引用的图片存在。摸底的「规模」和方案的「性能与容量要求」必须有数字或写待确认，方案里标了「假设」的数字要放进「待决策」。
 - 外部工具：装了 autocorrect 时查中英文排版，装了 mmdc 时查 `diagrams/` 下 Mermaid 的语法。没装时打印安装命令并跳过，不算失败：
 
 ```bash
@@ -200,6 +200,19 @@ npm install -g @mermaid-js/mermaid-cli
 传目录时只检查其中的 SURVEY、DESIGN 和 delivery，`--recent 120` 只查最近两小时改过的。要让每次结束前都强制检查，把它写进 Stop hook 的验证命令，见 `templates/hooks/README.md`。结论是否先行、因果是否成立这类问题由读者测试检查。
 
 改了文档的某一处，不管是你直接改的还是评审意见，agent 会按 `templates/WRITING.md` 的「改动之后全文同步」找出改动点，把受影响的章节一起改：改了接口，就同步时序图、接口清单、字段明细、对应仓库的改动、兼容性和验收；改了范围，就同步结论、不做、验收、影响范围和风险。图和清单对不上会被 doc-check 拦住。
+
+### 不兼容变更、不变量和对数
+
+文字规则管不住的地方，交给能跑的检查：
+
+- `scripts/change-check.py` 在仓库里对比目标分支和当前工作区，列出依赖大版本升级（go.mod、Maven、Gradle、npm、pip）、proto 和 thrift 删字段或改类型、删接口方法、表删列、改列类型或改分区，以及超时、重试、并发这类参数的变化和只改了格式的文件。有不兼容变更、提交说明和 PR 描述里却没写「不兼容变更」时退出码为 1。dev-build 收尾和 dev-review 审代码时都会跑。
+
+```bash
+python3 scripts/change-check.py --repo /path/to/repo --base origin/main --note pr.md
+```
+
+- 方案的「不变量」写任何时候都必须成立的业务和数据性质，例如金额不为负、主键唯一、关联后行数不膨胀。每条落成单测断言，或 `templates/data-checks.sql` 里按分区跑的校验，联调时每条 `bad_rows` 都要为 0。
+- 重构、迁移这类行为不变的改动，服务和脚本用同一组输入逐字节比对新旧输出，数据任务按 `templates/data-diff.sql` 比行数、两个方向的主键差集和整行指纹。
 
 ### 三层审查和证据
 
@@ -436,12 +449,13 @@ skills/dev-audit/SKILL.md         历史包袱与接手成本
 skills/dev-retro/SKILL.md         复盘
 skills/dev-rca/SKILL.md           排障报告
 skills/dev-runbook/SKILL.md       运维手册
-templates/                        摸底、方案、计划、交付、复盘、排障、手册、写作规范、短索引、接口约定、审查、自检
+templates/                        摸底、方案、计划、交付、复盘、排障、手册、写作规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
 scripts/uninstall.sh
 scripts/doc-check.py              交付文档检查
+scripts/change-check.py           不兼容变更和参数变化检查
 tests/test-install.sh
 ```
 

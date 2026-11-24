@@ -214,7 +214,7 @@ for item in dev-explore dev-design dev-plan dev-build dev-review dev-verify; do
   grep -q "$item" "$ROOT/skills/dev/SKILL.md" || fail "dev 没有列出 $item"
 done
 grep -q 'agent-kit.local.md' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有写本机约定文件"
-for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md; do
+for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md data-checks.sql data-diff.sql; do
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
 grep -q '业务层' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有业务层"
@@ -222,7 +222,7 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-che
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
   fail "doc-check 应拦住带痕迹的文档"
 fi
-for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 状态行 不是X而是Y 加粗冒号排比 空章节; do
+for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 加粗冒号排比 空章节; do
   grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '文档写法' "$ROOT/skills/dev/SKILL.md" || fail "dev 缺少文档写法"
@@ -232,7 +232,7 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-che
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
   fail "doc-check 应拦住结构和清单不一致的技术方案"
 fi
-for item in 模板外章节 缺少章节 章节顺序 验收不完整 接口状态 图与清单不一致 图片不存在; do
+for item in 模板外章节 缺少章节 章节顺序 验收不完整 接口状态 图与清单不一致 图片不存在 规模; do
   grep -q "\[$item\]" "$BASE/doc-check-design.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
@@ -242,6 +242,35 @@ cp "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" "$last_dir/.last/DESIGN.
 python3 "$ROOT/scripts/doc-check.py" --no-external "$last_dir" "$BASE/no such dir" >/dev/null 2>&1 || fail "doc-check 应跳过 .last 和不存在的路径"
 python3 "$ROOT/scripts/doc-check.py" --help >/dev/null || fail "doc-check --help 应正常退出"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
+
+cc_repo="$BASE/change check repo"
+mkdir -p "$cc_repo"
+cc_git() { git -C "$cc_repo" -c user.email=t@example.com -c user.name=t "$@"; }
+cc_git init -q -b main
+printf '{"dependencies": {"axios": "^0.27.2", "lodash": "^4.17.0"}}\n' > "$cc_repo/package.json"
+printf 'syntax = "proto3";\nmessage Order {\n  int64 id = 1;\n  string name = 2;\n}\n' > "$cc_repo/api.proto"
+printf 'CREATE TABLE dw.orders (\n  order_id BIGINT,\n  note STRING\n) PARTITIONED BY (dt STRING);\n' > "$cc_repo/t.sql"
+printf 'client:\n  timeout_ms: 5000\n' > "$cc_repo/conf.yaml"
+printf 'def f(a,b):\n    return a+b\n' > "$cc_repo/fmt.py"
+cc_git add -A
+cc_git commit -qm base
+printf '{"dependencies": {"axios": "^1.7.0", "lodash": "^4.18.0"}}\n' > "$cc_repo/package.json"
+printf 'syntax = "proto3";\nmessage Order {\n  int64 id = 1;\n}\n' > "$cc_repo/api.proto"
+printf 'CREATE TABLE dw.orders (\n  order_id BIGINT\n) PARTITIONED BY (dt STRING, hr STRING);\n' > "$cc_repo/t.sql"
+printf 'client:\n  timeout_ms: 10000\n' > "$cc_repo/conf.yaml"
+printf 'def f(a, b):\n    return a + b\n' > "$cc_repo/fmt.py"
+if python3 "$ROOT/scripts/change-check.py" --repo "$cc_repo" --base main > "$BASE/change-check.out" 2>&1; then
+  fail "change-check 应拦住没写说明的不兼容变更"
+fi
+for item in "axios ^0.27.2 → ^1.7.0" "删除字段 Order.name" "删除列 note" "分区 (dt string) → (dt string, hr string)" "timeout_ms: 5000 → timeout_ms: 10000" "- fmt.py"; do
+  grep -qF -- "$item" "$BASE/change-check.out" || fail "change-check 没有发现：$item"
+done
+if grep -q lodash "$BASE/change-check.out"; then
+  fail "change-check 不应把小版本升级当成不兼容"
+fi
+printf '不兼容变更：axios 升到 1.x\n' > "$BASE/pr.md"
+python3 "$ROOT/scripts/change-check.py" --repo "$cc_repo" --base main --note "$BASE/pr.md" >/dev/null 2>&1 || fail "写了不兼容变更说明后 change-check 应通过"
+ok "change-check 找出依赖大版本、接口和表结构的不兼容变更，以及参数和格式变化"
 grep -q '仓库层' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有仓库层"
 grep -q '跨仓库收口' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有跨仓库收口"
 grep -q '示例' "$ROOT/README.md" || fail "README 缺少标为示例的用法"

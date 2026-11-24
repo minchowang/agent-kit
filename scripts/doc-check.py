@@ -20,12 +20,14 @@ RULES = [
     ("空表格行", re.compile(r"^\|(\s*\|)+\s*$")),
     ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
     ("修改痕迹", re.compile(r"已更新|已修改|已调整|已补充|已删除|[（(](新增|更新|修改|删除)[)）]|修订|按评审意见|根据评审意见|原方案|上一版|之前的版本|v\d+\s*版|~~|TODO|TBD|待补充")),
-    ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说|好问题|希望(这|以上)?对你有(所)?帮助")),
+    ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说|值得深思|值得玩味|引人深思|发人深省|令人深思|不禁要问|好问题|希望(这|以上)?对你有(所)?帮助")),
     ("中文夹半角标点", re.compile(rf"[{CJK}][,;:!?]|[,;:!?][{CJK}]")),
     ("空标题", re.compile(r"^#+\s.*(核心价值|痛点|亮点|抓手)")),
+    ("标题编号", re.compile(r"^#{1,6}\s*([一二三四五六七八九十]+、|第[一二三四五六七八九十\d]+[章节步刀条]|其[一二三四五六七八九十]|[一二三四五六七八九十\d]+(板斧|刀))")),
+    ("标题破折号", re.compile(r"^#{1,6}\s.*——")),
     ("状态行", re.compile(r"^(状态|更新)[:：]")),
 ]
-CONTRAST = re.compile(r"不是[^。；\n]{1,20}?而是|看似[^。；\n]{1,20}?实则|不在[^。；\n]{1,20}?而在")
+CONTRAST = re.compile(r"不是[^。；\n]{1,20}?而是|(看似|表面上)[^。；\n]{1,20}?实则|不在[^。；\n]{1,20}?而在|你以为[^。；\n]{1,20}?其实")
 BOLD_COLON = re.compile(r"^\s*(?:[-*]\s*)?\*\*[^*\n]+(?:\*\*\s*[：:]|[：:]\*\*)")
 EMPTY_SECTION = re.compile(r"^(无|暂无|不涉及|N/A)[。.]?$")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
@@ -172,6 +174,17 @@ def check_design(found, raw, lines, folder):
                 found.append((0, "图与清单不一致", f"{name} 图上是{state}，清单是{names[hit]}"))
 
 
+def check_scale(found, kind, lines):
+    where, label = ("目标", "性能与容量要求") if kind == "DESIGN.md" else ("现状怎么跑", "规模")
+    line = next((l for l in section(lines, where) if l.strip().startswith(label)), None)
+    if line is None:
+        found.append((0, "规模", f"「{where}」里缺少「{label}」"))
+    elif not re.search(r"\d|待确认", line):
+        found.append((0, "规模", f"「{label}」没有数字，也没写待确认"))
+    elif kind == "DESIGN.md" and "假设" in line and "假设" not in "\n".join(section(lines, "待决策")):
+        found.append((0, "规模", "标了假设的数字没有放进「待决策」"))
+
+
 def check_images(found, raw, folder):
     for no, line in enumerate(raw, 1):
         for target in IMAGE.findall(line):
@@ -246,6 +259,8 @@ def check(path, use_external=True):
         check_structure(found, kind, lines)
     if kind == "DESIGN.md":
         check_design(found, raw, lines, folder)
+    if kind in ("DESIGN.md", "SURVEY.md"):
+        check_scale(found, kind, lines)
     check_images(found, raw, folder)
     if use_external:
         external(found, path, folder)
