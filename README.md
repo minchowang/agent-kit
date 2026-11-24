@@ -553,6 +553,8 @@ tests/test-install.sh
 
 技能文件只用共通的 `name` 和 `description`。`description` 是一行，短于 500 字。
 
+日常工作的六个命令、跨领域交接与来源缺失场景可用合成材料复测。[work 行为评测](evals/work/README.md)
+
 ## 限制
 
 - 安装脚本在 Linux 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。在 macOS 上，`TMPDIR` 默认在 `/var/folders` 下，而 `/var` 是指向 `/private/var` 的符号链接，`--hooks-into` 会因为「上级是符号链接」跳过复制，测试在这一步失败；把 `TMPDIR` 设成真实路径（例如 `/private/tmp/...`）后可以跑完。测试还会检查真实 `~/.claude` 有没有变化，Claude Code 正在运行时它自己会写备份，这时可以把 `HOME` 临时指到一个空目录再跑。
