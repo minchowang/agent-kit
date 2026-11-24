@@ -234,7 +234,7 @@ agent-kit
 ├── shared/AGENTS.md       所有会话共用：执行纪律、证据、中文表达、授权
 ├── templates/WRITING.md   所有交付文档共用的写法，doc-check 检查
 ├── dev  ─ dev-explore … dev-runbook    改仓库、交付目录和数据
-└── work ─ work-report、work-digest、work-research、work-watch    只读信息，产出汇报和草稿
+└── work ─ work-report … work-data    只读信息，产出汇报、回复和草稿
 
 工具层（bytedcli、lark-suite、gh 等）和业务知识（各业务 skill）不在本仓库，
 内部命令和默认值写在本机的 ~/.agents/agent-kit.local.md。
@@ -245,7 +245,9 @@ agent-kit
 | `/work-report` | 汇报 report | 从提交、MR、交付目录、台账和飞书汇总日报、周报，每条带来源 |
 | `/work-digest` | 整理 digest | 会议纪要、群消息、邮件整理成已定的事、待办和待确认问题 |
 | `/work-research` | 调研 research | 带来源的事实调研，结论交叉核对，分歧和不确定写清楚 |
-| `/work-watch` | 巡检 watch | 定期检查 CI、告警、MR、任务进度，只报变化 |
+| `/work-watch` | 巡检 watch | 定期检查 CI、告警、MR、任务进度，只报变化；也做每日简报 |
+| `/work-oncall` | 答疑 oncall | 群里提问和工单：分类、查答案、写回复草稿，缺陷转 dev-rca，重复问题沉淀成 FAQ |
+| `/work-data` | 取数 data | 先确认口径再只读取数，分析指标变化，结论附口径、SQL 和数据时间 |
 
 两边的衔接：整理群消息时发现缺陷，转 dev-rca；写周报时 dev 的进度直接读交付目录的 `progress.md`。work 发消息、建飞书文档、建任务或定时任务之前，都先给你看完整内容，你同意这一次才执行。汇报格式、数据来源和默认发布位置写在本机约定里。
 
@@ -478,7 +480,9 @@ skills/work/SKILL.md              日常工作入口
 skills/work-report/SKILL.md       汇报
 skills/work-digest/SKILL.md       会议和讨论整理
 skills/work-research/SKILL.md     调研
-skills/work-watch/SKILL.md        巡检
+skills/work-watch/SKILL.md        巡检和每日简报
+skills/work-oncall/SKILL.md       答疑和工单
+skills/work-data/SKILL.md         取数和指标分析
 templates/                        摸底、方案、计划、交付、复盘、排障、手册、写作规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装

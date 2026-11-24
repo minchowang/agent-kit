@@ -8,7 +8,7 @@
 - `shared/AGENTS.md`：用户全局规则。开头是执行纪律，后面的根因、问题定义和多阶影响按需使用。
 - `skills/`：两个会自动触发的总入口，其余命令只能手动调用。
   - dev 管改代码和数据的研发交付：dev-explore、dev-design、dev-plan、dev-build、dev-review、dev-verify、dev-options、dev-audit、dev-retro、dev-rca、dev-runbook。
-  - work 管收集、整理和起草信息的日常工作：work-report、work-digest、work-research、work-watch。
+  - work 管收集、整理和起草信息的日常工作：work-report、work-digest、work-research、work-watch、work-oncall、work-data。
   - 新命令按职责选前缀：会改仓库、交付目录或数据的用 `dev-`，只读信息、产出汇报和草稿的用 `work-`。两边都要在 frontmatter 加 `disable-model-invocation: true`，并放一个 `agents/openai.yaml` 关闭 Codex 的隐式调用，再加进 `scripts/lib.sh` 的 `SKILL_NAMES`。
   - 不再新增会自动触发的入口。两边共用的规则写进 `shared/AGENTS.md`，共用的写法写进 `templates/WRITING.md`，不在各命令里复制。
   - 内部平台的命令、地址和默认值写进用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库。

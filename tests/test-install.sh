@@ -208,7 +208,7 @@ for hub in dev work; do
   fi
   grep -q 'allow_implicit_invocation: true' "$ROOT/skills/$hub/agents/openai.yaml" || fail "$hub 应允许 Codex 隐式调用"
 done
-for item in work-report work-digest work-research work-watch; do
+for item in work-report work-digest work-research work-watch work-oncall work-data; do
   grep -q "$item" "$ROOT/skills/work/SKILL.md" || fail "work 没有列出 $item"
 done
 grep -q 'REVIEW.md' "$ROOT/skills/dev-review/SKILL.md" || fail "dev-review 没有引用 REVIEW.md"
