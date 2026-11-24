@@ -9,15 +9,13 @@
 - `skills/`：两个会自动触发的总入口，其余命令只能手动调用。
   - dev 管改代码和数据的研发交付：dev-explore、dev-design、dev-plan、dev-build、dev-review、dev-verify、dev-options、dev-audit、dev-retro、dev-rca、dev-runbook。
   - work 管收集、整理和起草信息的日常工作：work-report、work-digest、work-research、work-watch、work-oncall、work-data。
-  - 新命令按职责选前缀：会改仓库、交付目录或数据的用 `dev-`，只读信息、产出汇报和草稿的用 `work-`。两边都要在 frontmatter 加 `disable-model-invocation: true`，并放一个 `agents/openai.yaml` 关闭 Codex 的隐式调用，再加进 `scripts/lib.sh` 的 `SKILL_NAMES`。
+  - 新命令按对象选前缀：面向代码和研发过程的用 `dev-`，包括只读的分析和报告；面向信息收集、沟通和汇报的用 `work-`。两边都要在 frontmatter 加 `disable-model-invocation: true`，并放一个 `agents/openai.yaml` 关闭 Codex 的隐式调用，再加进 `scripts/lib.sh` 的 `SKILL_NAMES`。
   - 不再新增会自动触发的入口。两边共用的规则写进 `shared/AGENTS.md`，共用的写法写进 `templates/WRITING.md`，不在各命令里复制。
   - 内部平台的命令、地址和默认值写进用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库。
 - `templates/`：项目可以复制的摸底、方案、计划、交付和说明骨架。安装脚本默认不复制。
 - `templates/hooks/`：hook 示例。默认不安装，只有 `--hooks-into` 或用户自己复制时才进入项目。
 
 不要新增名为 `plan` 或 `verify` 的 skill。Claude Code 里同名 skill 会顶替内置命令：`/plan` 是计划模式，`/verify` 是构建并运行应用。三套方案用 dev-options，拆解用 dev-plan，对照验收标准取证用 dev-verify。
-
-初稿曾把用户规则放在根目录 `AGENTS.md`。那个布局会让仓库维护说明和用户全局规则混在一起。现在不要再装回根文件。
 
 ## 改安装脚本时
 
@@ -31,3 +29,9 @@
 - 改名或合并 skill 时，把旧名字加进 `scripts/lib.sh` 的 `RETIRED_SKILL_NAMES`，让升级时移除本工具管理的旧链接。
 
 小改动直接做，并跑 `./tests/test-install.sh`。这个测试不得写入运行者的真实主目录。
+
+## 改模板和检查时
+
+- 改 `SURVEY.md`、`DESIGN.md`、`delivery.md` 的章节名或顺序，同步 `scripts/doc-check.py` 的 `STRUCTURE`、`skills/dev-design/references/sections.md`、`templates/README.md` 和 `tests/fixtures/doc-check/`。
+- 改 `templates/diagrams/` 的颜色，同步 `templates/DIAGRAMS.md` 里的 `classDef`。
+- `./tests/test-install.sh` 同时覆盖安装、skill 引用和 doc-check。

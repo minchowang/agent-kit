@@ -22,7 +22,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」一节和 `templates/WRITING.md`。文档默认写到多仓库总目录的 `retros/<日期>-<名字>.md`，本机约定可以改位置。
+开工前读 dev 的「交付目录」一节和 `templates/WRITING.md`。文档默认写到总目录的 `retros/<日期>-<名字>.md`，本机约定可以改位置。
 
 **事故复盘**（按 `templates/POSTMORTEM.md` 写）
 

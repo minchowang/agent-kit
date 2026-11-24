@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 ## 何时不用
 
-方案还没定案：停下，列出未决项。单仓库、单切片的改动：直接按 dev-build 做，不必写 PLAN。
+方案还没定案：停下，列出未决项。一次做完时按 dev 一次做完流程，不等定案。单仓库、单切片的改动：直接按 dev-build 做，不必写 PLAN。
 
 ## 步骤
 

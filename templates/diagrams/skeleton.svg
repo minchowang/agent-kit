@@ -13,7 +13,7 @@
   <rect class="node entry" x="64" y="120" width="160" height="56" rx="6"/>
   <text x="144" y="153" text-anchor="middle">入口</text>
   <rect class="node process new" x="400" y="120" width="160" height="56" rx="6"/>
-  <text x="480" y="153" text-anchor="middle">处理（新增）</text>
+  <text x="480" y="153" text-anchor="middle">处理【增】</text>
   <rect class="node store" x="736" y="120" width="160" height="56" rx="6"/>
   <text x="816" y="153" text-anchor="middle">存储</text>
   <path class="flow" d="M224,148 L398,148"/>

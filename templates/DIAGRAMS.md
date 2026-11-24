@@ -24,6 +24,7 @@ classDef control fill:#f9e6df,stroke:#d0694a
 classDef store fill:#efeeea,stroke:#8a8880
 classDef new stroke:#3a8a55,stroke-width:2.5px
 classDef changed stroke:#c08a1e,stroke-width:2.5px
+classDef untouched opacity:0.45
 ```
 
 - SVG 只写几何和类名，不写颜色、字体和 `style` 属性。可用的类：
@@ -35,6 +36,7 @@ classDef changed stroke:#c08a1e,stroke-width:2.5px
 | `flow`、`ctrl`、`read`、`leader` | 连线：数据流、控制流、读取、注释引线 |
 | `lane`、`lane-alt`、`lane-title`、`stage`、`group` | 泳道、交替底色、泳道名、阶段框、分组框 |
 | `title`、`subtitle`、`label`、`note`、`strong` | 图名、副标题、连线标签、注释、加粗 |
+| `bg`、`arrowhead` | 画布底色和箭头，骨架里已经用好，不用改 |
 
 - doc-check 会拦下图里改主题、写 `style` 属性和用了色板以外的颜色。色板只在 `templates/diagrams/` 里改，改完所有图重新跑一次 `render-diagram.py`。
 

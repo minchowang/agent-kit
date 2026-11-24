@@ -16,11 +16,11 @@ import xml.etree.ElementTree as ET
 REPO = "."
 KEYWORDS = re.compile(r"timeout|time_out|retry|retries|concurren|parallel|pool|qps|rate|limit|batch|ttl|interval|thread"
                       r"|memory|executor|cores|shuffle|partitions|buffer|capacity|window|delay", re.I)
-ACK = re.compile(r"不兼容|breaking", re.I)
+ACK = re.compile(r"(?<!无)(?<!没有)(?<!不含)(?<!no )(?<!non-)(?:不兼容|breaking)", re.I)
 
 
 def git(*args, check=True):
-    r = subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", REPO, "-c", "core.quotePath=false", *args], capture_output=True, text=True)
     if check and r.returncode != 0:
         raise SystemExit(f"change-check：git {' '.join(args)} 失败：{r.stderr.strip()}")
     return r
@@ -88,6 +88,9 @@ def deps_npm(text):
     return out
 
 
+NOT_DEPS = {"version", "name", "requires-python", "python_requires", "description"}
+
+
 def deps_pip(text):
     out = {}
     for m in re.finditer(r"^\s*([A-Za-z0-9_.\-]+)(?:\[[^\]]*\])?\s*(?:==|>=|~=|<=|>|<)\s*(\d[\w.]*)", text, re.M):
@@ -96,7 +99,7 @@ def deps_pip(text):
         out[m.group(1).lower()] = m.group(2)
     for m in re.finditer(r"^\s*([A-Za-z0-9_.\-]+)\s*=\s*[\"'][\^~>=]*\s*(\d[\w.]*)[\"']", text, re.M):
         out[m.group(1).lower()] = m.group(2)
-    return out
+    return {k: v for k, v in out.items() if k not in NOT_DEPS}
 
 
 def deps_maven(text):
@@ -123,7 +126,8 @@ def deps_gradle(text):
     for m in re.finditer(r"[\"']([\w.\-]+):([\w.\-]+):(\d[\w.\-]*)[\"']", text):
         out[f"{m.group(1)}:{m.group(2)}"] = m.group(3)
     for m in re.finditer(r"^\s*([\w.\-]+)\s*=\s*\"(\d[\w.\-]*)\"", text, re.M):
-        out[m.group(1)] = m.group(2)
+        if m.group(1).lower() not in NOT_DEPS:
+            out[m.group(1)] = m.group(2)
     return out
 
 
@@ -151,27 +155,29 @@ def strip_comments(text):
 
 def walk_blocks(text, kinds):
     """逐行给出 (所在块的路径, 块类型, 行)。oneof 不计入路径。"""
-    stack = []
+    stack, depth = [], 0
     for line in strip_comments(text).splitlines():
         m = re.match(rf"^\s*({kinds})\s+(\w+)[^{{]*\{{", line)
         if m:
-            stack.append((m.group(1), m.group(2)))
+            stack.append((m.group(1), m.group(2), depth))
+            depth += 1
             line = line[m.end():]
-        path = ".".join(n for k, n in stack if k != "oneof")
-        kind = next((k for k, _ in reversed(stack) if k != "oneof"), "")
+        path = ".".join(n for k, n, _ in stack if k != "oneof")
+        kind = next((k for k, _, _ in reversed(stack) if k != "oneof"), "")
         yield path, kind, line
-        for _ in range(line.count("}")):
-            if stack:
-                stack.pop()
+        depth += line.count("{") - line.count("}")
+        while stack and depth <= stack[-1][2]:
+            stack.pop()
 
 
 def proto_schema(text):
     fields, enums, methods = {}, {}, set()
     for path, kind, line in walk_blocks(text, "message|enum|service|oneof"):
         if kind == "message":
-            m = re.match(r"^\s*(optional|required|repeated)?\s*([\w.]+(?:\s*<[^>]*>)?)\s+(\w+)\s*=\s*(\d+)", line)
-            if m:
-                fields[(path, m.group(4))] = (m.group(1) or "", re.sub(r"\s+", "", m.group(2)), m.group(3))
+            for part in line.split(";"):
+                m = re.match(r"^\s*(optional|required|repeated)?\s*([\w.]+(?:\s*<.*>)?)\s+(\w+)\s*=\s*(\d+)", part)
+                if m:
+                    fields[(path, m.group(4))] = (m.group(1) or "", re.sub(r"\s+", "", m.group(2)), m.group(3))
         elif kind == "enum":
             m = re.match(r"^\s*(\w+)\s*=\s*(-?\d+)", line)
             if m:
@@ -187,7 +193,7 @@ def thrift_schema(text):
     fields, methods = {}, set()
     for path, kind, line in walk_blocks(text, "struct|union|exception|service|enum"):
         if kind in ("struct", "union", "exception"):
-            m = re.match(r"^\s*(\d+)\s*:\s*(required|optional)?\s*([\w.]+(?:<[^>]*>)?)\s+(\w+)", line)
+            m = re.match(r"^\s*(\d+)\s*:\s*(required|optional)?\s*([\w.]+(?:\s*<.*>)?)\s+(\w+)", line)
             if m:
                 fields[(path, m.group(1))] = (m.group(2) or "", re.sub(r"\s+", "", m.group(3)), m.group(4))
         elif kind == "service":
@@ -254,10 +260,11 @@ def tables(text):
             i += 1
         cols = {}
         for part in split_top(text[m.end():i - 1]):
-            words = part.strip().split()
-            if len(words) >= 2 and words[0].lower() not in ("primary", "key", "unique", "index", "constraint", "foreign"):
-                cols[words[0].strip("`").lower()] = words[1].lower()
-        rest = text[i:i + 400]
+            cm = re.match(r"^\s*`?(\w+)`?\s+(\w+(?:\s*\([^)]*\))?(?:\s*<.*>)?)", part)
+            if cm and cm.group(1).lower() not in ("primary", "key", "unique", "index", "constraint", "foreign"):
+                cols[cm.group(1).lower()] = re.sub(r"\s+", "", cm.group(2)).lower()
+        end = text.find(";", i)
+        rest = text[i:end if end >= 0 else i + 400]
         pm = re.search(r"partitioned\s+by\s*\(([^)]*)\)", rest, re.I)
         out[m.group(1).strip("`").lower()] = (cols, re.sub(r"\s+", " ", pm.group(1).strip().lower()) if pm else "")
     return out
@@ -277,7 +284,12 @@ def ddl_breaks(path, old, new, added_lines):
                 out.append(f"{path}：{name}.{col} 类型 {typ} → {ncols[col]}")
         if part != npart:
             out.append(f"{path}：{name} 分区 ({part}) → ({npart})")
+    recreated = set(nt)
     for line in added_lines:
+        line = re.sub(r"--.*", "", line)
+        dm = re.search(r"\bdrop\s+table\s+if\s+exists\s+([\w.`]+)", line, re.I)
+        if dm and dm.group(1).strip("`").lower() in recreated:
+            continue
         for pattern, label in DDL_HINTS:
             if pattern.search(line):
                 out.append(f"{path}：{label}：{line.strip()[:80]}")
@@ -295,9 +307,9 @@ def hunks(mb, path):
             if cur:
                 yield cur
             cur = ([], [])
-        elif cur is not None and line.startswith("-") and not line.startswith("---"):
+        elif cur is not None and line.startswith("-"):
             cur[0].append(line[1:])
-        elif cur is not None and line.startswith("+") and not line.startswith("+++"):
+        elif cur is not None and line.startswith("+"):
             cur[1].append(line[1:])
     if cur:
         yield cur

@@ -3,4 +3,5 @@
 # 以 # 开头的行会被忽略。
 # 交付文档检查示例：结束前检查最近两小时改过的 SURVEY、DESIGN 和 delivery。
 # 和项目测试一起跑时用 && 连接，例如：
-# make test && python3 /path/to/agent-kit/scripts/doc-check.py --recent 120 deliveries
+# make test && python3 /path/to/agent-kit/scripts/doc-check.py --recent 120 /path/to/总目录/deliveries
+# 用绝对路径。路径不存在时 doc-check 只提示并按通过处理。

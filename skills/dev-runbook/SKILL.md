@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节和 `templates/WRITING.md`。手册默认写到多仓库总目录的 `runbooks/<名字>.md`，本机约定可以改位置。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节和 `templates/WRITING.md`。手册默认写到总目录的 `runbooks/<名字>.md`，本机约定可以改位置。
 
 1. 弄清用途和边界：什么时候用，什么时候不能用，执行前要确认的状态。
 2. 前置条件：权限、工具和版本、环境、要先通知的人。

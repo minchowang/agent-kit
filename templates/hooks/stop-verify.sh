@@ -46,6 +46,12 @@ else:
   fi
 fi
 
+if [ "$dialect" != "cursor" ] && printf '%s' "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then
+  again=1
+else
+  again=0
+fi
+
 read_command() {
   local file=$1
   [ -n "$file" ] || return 1
@@ -86,6 +92,11 @@ reason="验证没有通过，不能把这项写成完成。命令：${cmd}
 退出码：${status}
 输出末尾：
 ${tail_text}"
+
+if [ "$again" -eq 1 ]; then
+  printf '%s\n' "已经因验证失败续跑过一次，本次放行，交付时写明未通过。" "$reason" >&2
+  allow
+fi
 
 if ! command -v python3 >/dev/null 2>&1; then
   if [ "$dialect" = "cursor" ]; then

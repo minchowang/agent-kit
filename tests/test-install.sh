@@ -3,8 +3,10 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-REAL_HOME=$HOME
 BASE=$(mktemp -d "${TMPDIR:-/tmp}/agent-kit-test.XXXXXX")
+trap 'rm -rf "$BASE"' EXIT
+REAL_HOME="$BASE/decoy home"
+mkdir -p "$REAL_HOME"
 SNAP1=$BASE/real-home-before
 STATUS=0
 
@@ -29,7 +31,7 @@ assert_real_untouched() {
   snapshot_real "$now"
   if ! cmp -s "$SNAP1" "$now"; then
     diff -u "$SNAP1" "$now" >&2 || true
-    fail "真实 HOME 发生变化"
+    fail "脚本写到了环境变量 HOME 指向的目录"
   fi
   rm -f "$now"
 }
@@ -106,7 +108,6 @@ stage_repo() {
   local dest=$1
   mkdir -p "$dest"
   cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
-  chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh" "$dest/tests/test-install.sh" 2>/dev/null || true
   chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh"
 }
 
@@ -271,9 +272,15 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/templates/diagrams/ske
 python3 "$ROOT/scripts/render-diagram.py" --help >/dev/null || fail "render-diagram --help 应正常退出"
 render_dir="$BASE/render dir"
 mkdir -p "$render_dir"
-printf '<svg xmlns="http://www.w3.org/2000/svg"/>\n' > "$render_dir/plain.svg"
+printf '<!-- from <svg> tool -->\n<svg xmlns="http://www.w3.org/2000/svg" aria-label="a > b" width="40" height="20"/>\n' > "$render_dir/plain.svg"
+python3 "$ROOT/scripts/render-diagram.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
 python3 "$ROOT/scripts/render-diagram.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
 python3 "$ROOT/scripts/doc-check.py" --no-external "$render_dir/plain.svg" >/dev/null || fail "render-diagram 应把统一样式写进 SVG"
+[ "$(grep -c 'agent-kit:style-begin' "$render_dir/plain.svg")" -eq 1 ] || fail "重复运行 render-diagram 不应重复写入样式"
+python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' "$render_dir/plain.svg" || fail "render-diagram 改坏了 SVG"
+if python3 "$ROOT/scripts/render-diagram.py" "$render_dir/missing.svg" >/dev/null 2>&1; then
+  fail "render-diagram 对不存在的文件应返回非零"
+fi
 ok "统一图样式"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
 
@@ -315,7 +322,7 @@ grep -q '没有会执行这些安装命令的脚本' "$ROOT/extras.md" || fail "
 if grep -R -n -E 'uv tool install|plugin install|git clone' "$ROOT/scripts"; then
   fail "安装脚本不应自动拉取第三方内容"
 fi
-if grep -R -n -E '/Users/|/home/ubuntu' "$ROOT/templates"; then
+if grep -R -n -E '/Users/|/home/ubuntu' "$ROOT/templates" "$ROOT/skills" "$ROOT/shared"; then
   fail "模板含有某台机器的路径"
 fi
 for item in "第一性原理" "问题定义" "二阶" "三套" "跨领域" "反方" "Git" "接手" "数据缺口" "返工"; do
@@ -429,7 +436,8 @@ assert_symlink "$conflict/.claude/skills/dev-options" "$repo_phys/skills/dev-opt
 grep -F -q 'USER CLAUDE' "$conflict/.claude/CLAUDE.md" || fail "追加时应保留原有 CLAUDE.md"
 agents_bak=$(find "$conflict/.codex" -maxdepth 1 -name 'AGENTS.md.agent-kit-bak.*')
 claude_bak=$(find "$conflict/.claude" -maxdepth 1 -name 'CLAUDE.md.agent-kit-bak.*')
-options_bak=$(find "$conflict/.agents/skills" -maxdepth 1 -name 'dev-options.agent-kit-bak.*')
+options_bak=$(find "$conflict/.agents/agent-kit-backups" -maxdepth 1 -name 'dev-options.agent-kit-bak.*')
+[ -z "$(find "$conflict/.agents/skills" -maxdepth 1 -name '*.agent-kit-bak.*')" ] || fail "skill 备份不应留在扫描目录里"
 [ -n "$agents_bak" ] && [ -n "$claude_bak" ] && [ -n "$options_bak" ] || fail "没有留下备份"
 cmp -s "$agents_bak" <(printf 'USER RULES\n') || fail "AGENTS.md 备份内容不对"
 cmp -s "$claude_bak" <(printf 'USER CLAUDE\n') || fail "CLAUDE.md 备份内容不对"
@@ -627,6 +635,8 @@ mkdir -p "$cursor_home"
 expect_ok "$cursor_home" "$install" --cursor-skills
 assert_symlink "$cursor_home/.cursor/skills/dev-explore" "$repo_phys/skills/dev-explore"
 assert_symlink "$cursor_home/.agents/skills/dev-explore" "$repo_phys/skills/dev-explore"
+expect_ok "$cursor_home" "$install"
+grep -qF "$cursor_home/.cursor/skills/dev-explore" "$cursor_home/.agent-kit/manifest" || fail "不带参数重装不应丢掉 Cursor 链接的记录"
 expect_ok "$cursor_home" "$uninstall"
 [ ! -e "$cursor_home/.cursor/skills/dev-explore" ] || fail "卸载应删除 Cursor skill 链接"
 ok "只有 --cursor-skills 才写入 ~/.cursor/skills"
@@ -656,6 +666,16 @@ cmp -s "$hooks_proj/.claude/settings.json" <(printf 'keep-settings\n') || fail "
 expect_ok "$hooks_home" "$uninstall"
 [ -f "$hooks_proj/.codex/hooks.json" ] || fail "卸载不应删除项目里的 hook 副本"
 ok "hook 示例按项目复制，不覆盖已有文件，卸载也不删除"
+
+blocked_proj="$BASE/blocked proj"
+blocked_home="$BASE/blocked home"
+mkdir -p "$blocked_proj" "$blocked_home"
+printf 'not a dir\n' > "$blocked_proj/.codex"
+expect_ok "$blocked_home" "$install" --hooks-into "$blocked_proj"
+[ -f "$blocked_home/.agent-kit/manifest" ] || fail "hook 目录被占用时也应写好安装清单"
+[ -x "$blocked_proj/.claude/hooks/stop-verify.sh" ] || fail "其他 hook 示例仍应复制"
+expect_ok "$blocked_home" "$uninstall"
+ok "hook 目录被普通文件占用时跳过这一项"
 
 for example in claude/settings.example.json codex/hooks.example.json cursor/hooks.example.json; do
     [ -f "$ROOT/templates/hooks/$example" ] || fail "缺少 hook 示例 $example"
@@ -731,6 +751,4 @@ assert_same_file "$BASE/repo-before" "$BASE/repo-after"
 ok "安装和卸载都没有改仓库里的规则和 skill"
 
 assert_real_untouched
-ok "全部临时 HOME 测试完成，真实主目录未变化"
-
-rm -rf "$BASE"
+ok "全部临时 HOME 测试完成，环境变量 HOME 指向的目录未变化"

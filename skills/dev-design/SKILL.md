@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`。只读代码和平台，只写交付目录里的 `DESIGN.md`、`diagrams/` 和 `contracts/`。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`。只读代码和平台，只写交付目录里的 `DESIGN.md`、`diagrams/`、`contracts/` 和 `progress.md`；补摸底时写 `SURVEY.md`，定案时写 `PLAN.md` 的决策日志。
 
 1. 前置：`progress.md` 里 SURVEY 是 `ready`；没有就按 dev-explore 补够用的摸底。未回答的影响范围或契约问题按建议默认写，放进「待决策」。
 2. 写作顺序：先画图、写「方案」，再写目标、影响范围和背景，「结论」等全文定稿后最后写。写每一节前先列 5 到 20 个候选要点，按「读者做决定需不需要」留下、删掉或合并，再查一遍缺了什么，然后才写成段落；分阶段时，结论和待决策的候选要点先给用户看。
@@ -39,7 +39,7 @@ disable-model-invocation: true
 
 每一步的细则在 `references/sections.md`，写到哪一步先读对应的那一条。
 
-完成后在 `progress.md` 把 DESIGN 记为 `in-review`。分阶段时停在这里，回报待决策和文件路径，建议下一步 dev-review 评审方案，评审之后等用户定案。评审意见或用户直接改了正文时，按 `templates/WRITING.md` 的「改动之后全文同步」把受影响的章节一起改，改完的文档仍像第一次就写好的样子。用户说「定案」或明确批准后：把待决策的结论写进正文对应位置，删掉「待决策」一节；拍板内容和理由记进 `PLAN.md` 的决策日志，不写 PLAN 的单仓库改动记进 `progress.md`；`progress.md` 记为 `approved`；建议下一步 dev-plan，单仓库、单切片时直接 dev-build。一次做完时按 dev 一次做完流程的「方案」一步处理，不停。
+完成后在 `progress.md` 把 DESIGN 记为 `in-review`。分阶段时停在这里，回报待决策和文件路径，建议下一步 dev-review 评审方案，评审之后等用户定案。评审意见或用户直接改了正文时，按 `templates/WRITING.md` 的「改动之后全文同步」把受影响的章节一起改，改完的文档仍像第一次就写好的样子。用户说「定案」或明确批准后：把待决策的结论写进正文对应位置，删掉「待决策」一节；拍板内容和理由记进 `PLAN.md` 的决策日志（还没有 PLAN 时先按 `templates/PLAN.md` 建出文件，只填决策日志），不写 PLAN 的单仓库改动记进 `progress.md`；`progress.md` 记为 `approved`；建议下一步 dev-plan，单仓库、单切片时直接 dev-build。一次做完时按 dev 一次做完流程的「方案」一步处理，不停。
 
 ## 可验证输出
 

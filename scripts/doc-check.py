@@ -6,6 +6,7 @@
 也可以直接检查 .mmd 和 .svg；检查 DESIGN.md 时一并检查同级 diagrams/ 里的图是否用了统一样式。
 不存在的路径提示后跳过。
 """
+import functools
 import json
 import os
 import re
@@ -19,8 +20,8 @@ CJK = "一-鿿"
 RULES = [
     ("占位符", re.compile(rf"<(?:[^<>\s][^<>\n]*)?[{CJK}](?:[^<>\n]*[^<>\s])?>")),
     ("空表格行", re.compile(r"^\|(\s*\|)+\s*$")),
-    ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?!C4(?![A-Za-z0-9]))(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
-    ("修改痕迹", re.compile(r"已更新|已修改|已调整|已补充|已删除|[（(](新增|更新|修改|删除)[)）]|修订|按评审意见|根据评审意见|原方案|上一版|之前的版本|v\d+\s*版|~~|TODO|TBD|待补充")),
+    ("编号标签", re.compile(r"(?<![A-Za-z0-9_./#-])(?<!年)(?<!年 )(?<!FY\d\d )(?<!FY\d{4} )(?!(?:C4|D2)(?![A-Za-z0-9]))(?:[ACDQ]\d{1,2}|T0\d)(?![A-Za-z0-9])(?!\s*留存)")),
+    ("修改痕迹", re.compile(r"已更新|已修改|已调整|已补充|[（(](新增|更新|修改|删除)[)）]|按评审意见|根据评审意见|原方案|上一版|之前的版本|v\d+\s*版|~~|TODO|TBD|待补充")),
     ("元话语", re.compile(r"本文将|本文档将|下面我们|接下来我们|值得注意的是|需要注意的是|综上所述|总而言之|总的来说|值得深思|值得玩味|引人深思|发人深省|令人深思|不禁要问|好问题|希望(这|以上)?对你有(所)?帮助")),
     ("中文夹半角标点", re.compile(rf"[{CJK}][,;:!?]|[,;:!?][{CJK}]")),
     ("空标题", re.compile(r"^#+\s.*(核心价值|痛点|亮点|抓手)")),
@@ -57,14 +58,26 @@ STRUCTURE = {
 }
 
 
-def strip_code(lines):
-    out, fenced = [], False
+def strip_code(lines, keep_inline=False):
+    out, fence, comment = [], "", False
     for line in lines:
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
+        mark = line.lstrip()[:3]
+        if mark in ("```", "~~~") and (not fence or mark == fence):
+            fence = "" if fence else mark
             out.append("")
             continue
-        out.append("" if fenced else re.sub(r"`[^`]*`", "", line))
+        if fence:
+            out.append("")
+            continue
+        if comment:
+            if "-->" not in line:
+                out.append("")
+                continue
+            line, comment = line.split("-->", 1)[1], False
+        line = re.sub(r"<!--.*?-->", "", line)
+        if "<!--" in line:
+            line, comment = line.split("<!--", 1)[0], True
+        out.append(re.sub(r"`([^`]*)`", r"\1" if keep_inline else "", line))
     return out
 
 
@@ -130,8 +143,9 @@ def table_after(raw, label):
             rows = []
             for row in raw[i + 1:]:
                 if row.strip().startswith("|"):
-                    rows.append([c.strip() for c in row.strip().strip("|").split("|")])
-                elif rows:
+                    cells = row.strip().strip("|").replace("\\|", "\0").split("|")
+                    rows.append([c.replace("\0", "|").strip() for c in cells])
+                elif rows or row.strip():
                     break
             if len(rows) >= 2:
                 return rows[0], rows[2:]
@@ -141,6 +155,10 @@ def table_after(raw, label):
 
 def clean_name(text):
     return re.sub(r"[`*]", "", text).strip()
+
+
+def contains(text, part):
+    return re.search(r"(?<![A-Za-z0-9_])" + re.escape(part) + r"(?![A-Za-z0-9_])", text) is not None
 
 
 def check_design(found, raw, lines, folder):
@@ -170,7 +188,7 @@ def check_design(found, raw, lines, folder):
             if not names:
                 found.append((0, "缺接口清单", f"图上标了 {name}【{state}】"))
                 break
-            hit = name if name in names else next((k for k in names if k and (k in name or name in k)), None)
+            hit = name if name in names else next((k for k in names if k and (contains(name, k) or contains(k, name))), None)
             if hit is None:
                 found.append((0, "图与清单不一致", f"{name} 不在接口清单"))
             elif names[hit] != state:
@@ -210,9 +228,20 @@ def check_scale(found, kind, lines):
 
 
 STYLE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "diagrams")
-COLOR = re.compile(r"(?:fill|stroke|color|background)\s*[:=]\s*[\"']?(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b")
+COLOR = re.compile(r"(?:fill|stroke|color|background|stop-color)\s*[:=]\s*[\"']?([#\w]+(?:\([^)]*\))?)")
+NEUTRAL = {"none", "transparent", "currentcolor", "inherit"}
 
 
+def norm_color(value):
+    v = value.lower()
+    if re.fullmatch(r"#[0-9a-f]{3}", v):
+        return "#" + "".join(c * 2 for c in v[1:])
+    if re.fullmatch(r"#[0-9a-f]{8}", v):
+        return v[:7]
+    return v
+
+
+@functools.lru_cache(maxsize=None)
 def palette():
     text = "".join(open(os.path.join(STYLE_DIR, n), encoding="utf-8").read() for n in ("style.css", "mermaid.json"))
     return {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
@@ -225,12 +254,14 @@ def check_diagram(path):
     if path.endswith(".mmd"):
         if re.search(r"%%\{\s*init", text):
             found.append((0, "图样式", f"{name}：不在图里改主题，主题统一用 templates/diagrams/mermaid.json"))
+        if re.search(r"^\s*style\s", text, re.M):
+            found.append((0, "图样式", f"{name}：用 classDef 的统一类，不写 style 语句"))
     else:
         if "agent-kit:style-begin" not in text:
             found.append((0, "图样式", f"{name}：没有套用统一样式，运行 scripts/render-diagram.py"))
         if re.search(r"\sstyle\s*=", body):
             found.append((0, "图样式", f"{name}：用样式类，不写 style 属性"))
-    for color in sorted({c.lower() for c in COLOR.findall(body)} - palette()):
+    for color in sorted({norm_color(c) for c in COLOR.findall(body) if not c.lower().startswith("url(")} - palette() - NEUTRAL):
         found.append((0, "图样式", f"{name}：{color} 不在统一色板"))
     return found
 
@@ -277,34 +308,43 @@ def external(found, path, folder):
             for item in message.get("lines", []):
                 found.append((item.get("l", 0), "中英文排版", f"应为：{item.get('new', '').strip()[:60]}"))
     diagrams = os.path.join(folder, "diagrams")
-    if shutil.which("mmdc") and os.path.isdir(diagrams):
+    if os.path.isdir(diagrams):
         for name in sorted(os.listdir(diagrams)):
-            if not name.endswith(".mmd"):
-                continue
-            with tempfile.TemporaryDirectory() as tmp:
-                r = subprocess.run(["mmdc", "-q", "-i", os.path.join(diagrams, name), "-o", os.path.join(tmp, "out.svg")],
-                                   capture_output=True, text=True)
-            if r.returncode == 0:
-                continue
-            err = r.stderr + r.stdout
-            if re.search(r"Parse error|Syntax error|Lexical error|No diagram type detected", err):
-                first = next((l.strip() for l in err.splitlines() if "error" in l.lower()), "")
-                found.append((0, "Mermaid 语法", f"{name}：{first[:80]}"))
-            else:
-                BROKEN.add("mmdc")
+            if name.endswith(".mmd"):
+                mermaid_syntax(found, os.path.join(diagrams, name))
+
+
+def mermaid_syntax(found, path):
+    if not shutil.which("mmdc"):
+        MISSING.add("mmdc")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        r = subprocess.run(["mmdc", "-q", "-i", path, "-o", os.path.join(tmp, "out.svg")], capture_output=True, text=True)
+    if r.returncode == 0:
+        return
+    err = r.stderr + r.stdout
+    if re.search(r"Parse error|Syntax error|Lexical error|No diagram type detected", err):
+        first = next((l.strip() for l in err.splitlines() if "error" in l.lower()), "")
+        found.append((0, "Mermaid 语法", f"{os.path.basename(path)}：{first[:80]}"))
+    else:
+        BROKEN.add("mmdc")
 
 
 def check(path, use_external=True):
     if path.endswith((".mmd", ".svg")):
-        return check_diagram(path)
+        found = check_diagram(path)
+        if use_external and path.endswith(".mmd"):
+            mermaid_syntax(found, path)
+        return found
     raw = open(path, encoding="utf-8").read().splitlines()
     lines = strip_code(raw)
     folder = os.path.dirname(os.path.abspath(path))
     kind = os.path.basename(path)
+    inline = strip_code(raw, keep_inline=True)
     found = []
     for no, line in enumerate(lines, 1):
         for name, pattern in RULES:
-            m = pattern.search(line)
+            m = pattern.search(inline[no - 1] if name == "空表格行" else line)
             if m:
                 found.append((no, name, m.group(0)))
     contrast = CONTRAST.findall("\n".join(lines))
@@ -313,7 +353,7 @@ def check(path, use_external=True):
     bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
     if len(bold) >= 3:
         found.append((bold[0], "加粗冒号排比", f"{len(bold)} 行"))
-    check_length(found, lines)
+    check_length(found, inline)
     for no, line in enumerate(lines, 1):
         if line.startswith("#"):
             rest = [l.strip() for l in lines[no:] if l.strip()]

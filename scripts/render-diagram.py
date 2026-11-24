@@ -43,20 +43,39 @@ def render_mmd(path):
     return True
 
 
+ROOT_TAG = re.compile(r"<svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?(/?)>")
+
+
 def apply_style(path):
     css = open(os.path.join(STYLE_DIR, "style.css"), encoding="utf-8").read().strip()
     text = open(path, encoding="utf-8").read()
     block = f"{BEGIN}\n{css}\n{END}"
-    if BEGIN in text and END in text:
+    if (BEGIN in text) != (END in text):
+        print(f"{path}: 样式标记只有一半，先手动修好再运行", file=sys.stderr)
+        return False
+    if BEGIN in text:
         text = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END), lambda _: block, text, count=1, flags=re.S)
     else:
-        text = re.sub(r"<svg\b([^>]*?)\s*/>", r"<svg\1></svg>", text, count=1)
-        text = re.sub(r"(<svg\b[^>]*>)", lambda m: m.group(1) + f"\n  <style>{block}</style>", text, count=1)
+        start = 0
+        for c in re.finditer(r"<!--.*?-->", text, re.S):
+            if ROOT_TAG.search(text, start, c.start()):
+                break
+            start = c.end()
+        m = ROOT_TAG.search(text, start)
+        if not m:
+            print(f"{path}: 找不到 <svg> 根元素", file=sys.stderr)
+            return False
+        tag = m.group(0)
+        style = f"\n  <style>{block}</style>"
+        new = tag[:-2].rstrip() + ">" + style + "\n</svg>" if m.group(1) else tag + style
+        text = text[:m.start()] + new + text[m.end():]
     open(path, "w", encoding="utf-8").write(text)
+    return True
 
 
 def render_svg(path):
-    apply_style(path)
+    if not apply_style(path):
+        return False
     print(f"已套用统一样式：{path}")
     if not need("rsvg-convert"):
         return False
@@ -78,10 +97,11 @@ def collect(args):
             for n in names:
                 if n.endswith(".mmd") or (n.endswith(".svg") and os.path.splitext(n)[0] not in stems):
                     files.append(os.path.join(arg, n))
-        elif os.path.exists(arg):
+        elif os.path.exists(arg) and arg.endswith((".mmd", ".svg")):
             files.append(arg)
         else:
-            print(f"提示：{arg} 不存在，已跳过。", file=sys.stderr)
+            print(f"{arg}：不存在，或不是 .mmd、.svg 文件", file=sys.stderr)
+            files.append(None)
     return files
 
 
@@ -91,7 +111,9 @@ def main(argv):
         return 0 if argv else 2
     ok = True
     for path in collect(argv):
-        if path.endswith(".mmd"):
+        if path is None:
+            ok = False
+        elif path.endswith(".mmd"):
             ok = render_mmd(path) and ok
         elif path.endswith(".svg"):
             ok = render_svg(path) and ok

@@ -1,6 +1,6 @@
 # agent-kit
 
-先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `dev` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、拆解、开发、审查、联调验收六个阶段一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
+先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `dev` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、方案评审、拆解、开发、代码评审、联调七步一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
@@ -21,7 +21,17 @@ git pull
 
 只改规则或 skill 的文字时，`git pull` 就够，链接指向仓库文件。增加或改名 skill 之后要再跑一次安装脚本。目标已经正确时，它不会改文件。
 
-从旧版本升级时，命令已经统一成 `dev` 加上 `dev-*`：`deliver` 成了 `dev`，`deliver-recon` 和更早的 `recon` 成了 `dev-explore`，其余 `deliver-*` 改成同名的 `dev-*`；`spec` 并进 `dev-design`，`review-spec` 并进 `dev-review`，`check-spec` 并进 `dev-verify`；`options`、`cross`、`redteam` 合成 `dev-options`，`history`、`handover` 合成 `dev-audit`，`retro` 成了 `dev-retro`。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
+从旧版本升级时，旧命令对应如下。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
+
+| 旧命令 | 现在用 |
+| --- | --- |
+| `deliver` | `dev` |
+| `deliver-recon`、`recon` | `dev-explore` |
+| 其余 `deliver-*` | 同名的 `dev-*` |
+| `spec`、`review-spec`、`check-spec` | `dev-design`、`dev-review`、`dev-verify` |
+| `options`、`cross`、`redteam` | `dev-options` |
+| `history`、`handover` | `dev-audit` |
+| `retro` | `dev-retro` |
 
 确认 Codex、Claude Code 和 Cursor 能看到同一套内容：
 
@@ -63,7 +73,7 @@ agent-kit 仓库 ──install.sh──┐
 - agent-kit 的 skill 实体在仓库里，改仓库、跑 `install.sh`，不改链接目标。
 - 自带安装和升级命令的工具 skill，用它自己的命令装到 `~/.agents/skills`，不手改，也不复制到别处，否则升级只更新其中一份。
 - 不用第三方 skill 管理器再存一份副本。备份放 `~/.agents/backups`，不留在 skills 目录里，否则会被当成同名 skill 再扫一遍。
-- 不想让某个 skill 自动触发时关调用，不删链接：Claude Code 用 `settings.json` 的 `skillOverrides`，Codex 用 skill 里 `agents/openai.yaml` 的 `allow_implicit_invocation: false`，或 `config.toml` 的 `[[skills.config]]`。
+- 不想让某个 skill 自动触发时关调用，不删链接：Claude Code 用 `settings.json` 的 `skillOverrides`，Codex 用 skill 里 `agents/openai.yaml` 的 `allow_implicit_invocation: false`。`config.toml` 的 `[[skills.config]]` 设 `enabled = false` 会整个禁用 skill，连手动调用也不行。
 - 删掉或改名 skill 之后查一次断链：
 
 ```bash
@@ -94,7 +104,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 当前会话就是这次交付的负责人：自己找仓库，按需开 worktree，改接口时先更新约定，再改提供方和调用方。用户不用按仓库开会话，也不用在会话之间传上下文。
 
-`dev` 是总入口，也是唯一会自动触发的一个。其余命令都只能手动调用：Claude Code 里设了 `disable-model-invocation: true`，Codex 里由 `agents/openai.yaml` 关闭隐式调用，所以它们的描述不占上下文，不会和你的其他 skill 抢触发。
+`dev` 和 `work` 是两个会自动触发的总入口，其余命令都只能手动调用：Claude Code 里设了 `disable-model-invocation: true`，Codex 里由 `agents/openai.yaml` 关闭隐式调用，所以它们的描述不占上下文，不会和你的其他 skill 抢触发。
 
 交付流程：
 
@@ -191,13 +201,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 ### 文档写法
 
-`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 是给人看的交付文档，按 `templates/WRITING.md` 写，每一次输出都像第一次就写好的样子：
-
-- 只写最终内容。不留「已更新」「新增」「按评审意见」这类修改痕迹，不保留被否掉的做法、删除线和版本号；定案的结论直接写进正文，过程和决策理由记在 `progress.md` 和 `PLAN.md`。
-- 不用 A1、D1 这类编号标签，引用验收时写它的内容。切片和任务编号只在 `PLAN.md` 和命令里用。
-- 结论先行，不适用的章节整节删掉，因果写成段落，表格只放同构数据。
-- 方案写完先做读者测试：开一个没看过上下文的子任务，只给它文档，回答评审者最可能问的问题，并指出歧义、隐含前提和矛盾。这一步改写自 [anthropics/skills](https://github.com/anthropics/skills) 的 doc-coauthoring。
-- 交付前跑检查，非零退出就改到通过：
+`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 是给人看的交付文档，按 `templates/WRITING.md` 写：只写最终内容，结论先行，写完做读者测试（改写自 [anthropics/skills](https://github.com/anthropics/skills) 的 doc-coauthoring），交付前跑检查，非零退出就改到通过：
 
 ```bash
 python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
@@ -205,7 +209,7 @@ python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
 
 它查五类问题：
 
-- 写法：占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、状态行、空章节、「不是 X 而是 Y」过多、加粗冒号排比、超过 250 字的段落。
+- 写法：占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、标题编号、标题里的破折号、状态行、空章节、「不是 X 而是 Y」过多、加粗冒号排比、超过 250 字的段落。
 - 结构：按文件名识别 SURVEY、DESIGN 和 delivery，检查必选章节、章节顺序和模板外章节。
 - 一致性：技术方案的每条验收有判定方式和验证层级；接口清单的状态只能是增、改或复用；时序图上标了状态的接口必须在接口清单里，状态一致；引用的图片存在。摸底的「规模」和方案的「性能与容量要求」必须有数字或写待确认，方案里标了「假设」的数字要放进「待决策」。
 - 图样式：方案 `diagrams/` 里的 Mermaid 不在图里改主题，SVG 套用了统一样式、不写 `style` 属性，两者都不用色板以外的颜色。
@@ -235,7 +239,7 @@ python3 scripts/render-diagram.py deliveries/<slug>/diagrams
 
 文字规则管不住的地方，交给能跑的检查：
 
-- `scripts/change-check.py` 在仓库里对比目标分支和当前工作区，列出依赖大版本升级（go.mod、Maven、Gradle、npm、pip）、proto 和 thrift 删字段或改类型、删接口方法、表删列、改列类型或改分区，以及超时、重试、并发这类参数的变化和只改了格式的文件。有不兼容变更、提交说明和 PR 描述里却没写「不兼容变更」时退出码为 1。dev-build 收尾和 dev-review 审代码时都会跑。
+- `scripts/change-check.py` 在仓库里对比目标分支和当前工作区，列出依赖大版本升级（go.mod、Maven、Gradle、npm、pip）、proto 和 thrift 删字段或改类型、删接口方法、表删列、改列类型或改分区，以及超时、重试、并发这类参数的变化和只改了格式的文件。有不兼容变更、提交说明和 PR 描述里都没写「不兼容」或「breaking」时退出码为 1。它逐行匹配，结果是候选提示，漏报时以项目自己的 schema 检查为准。dev-build 收尾和 dev-review 审代码时都会跑。
 
 ```bash
 python3 scripts/change-check.py --repo /path/to/repo --base origin/main --note pr.md
@@ -314,7 +318,12 @@ agent-kit
    /dev-review 方案
    ```
 
-   `DESIGN.md` 先用架构图交代五个仓库的全貌，再用时序图沿下单主流程走一遍。时序图上每条消息是一次接口调用：`POST /orders`【改】`+estimated_delivery_at`，`GetUser`【复用】，`QueryEta`【增】，`order_created`【改】`+estimated_delivery_at`。各仓库的改动按这条链路的顺序写，从 `web` 到 `analytics`。接口清单和时序图顺序一致，复用的接口也列出来；字段明细写 `estimated_delivery_at` 是可为空的时间戳，旧前端和旧消费者会忽略它。联调步骤是在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑上面四条验收；合入顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`；兼容性按改动的接口逐个写「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」时的行为。
+   `DESIGN.md` 的写法：
+   - 架构图交代五个仓库的全貌，时序图沿下单主流程走一遍，每条消息是一次接口调用：`POST /orders`【改】`+estimated_delivery_at`、`GetUser`【复用】、`QueryEta`【增】、`order_created`【改】`+estimated_delivery_at`。
+   - 各仓库的改动按链路顺序写，从 `web` 到 `analytics`；接口清单和时序图顺序一致，复用的接口也列出来。
+   - 字段明细写 `estimated_delivery_at` 是可为空的时间戳，旧前端和旧消费者会忽略它。
+   - 联调在测试环境依次部署 `delivery-service`、`order-api`、`web`，跑上面四条验收；合入顺序是 `contracts` → `delivery-service` → `order-api` → `web`，最后打开 `show_eta`。
+   - 兼容性逐个写「新 `order-api` + 旧 `web`」「旧 `order-api` + 新 `web`」「新订单消息 + 旧 `analytics`」时的行为。
 
 3. 看过方案后：
 
@@ -370,7 +379,9 @@ Claude Code 加多目录，2026-11-20 核对过 [CLI reference](https://code.cla
 claude --add-dir ../apps ../lib
 ```
 
-会话里用 `/add-dir`。要一直带上，把路径写进 `permissions.additionalDirectories`。`--add-dir` 让 Claude 能读和改这些目录里的文件，路径必须是已存在的目录。大多数 `.claude/` 配置不会从这些目录发现。用 `--add-dir` 或 `/add-dir` 时，对方的 skills 会加载；要连 CLAUDE.md 和 rules 一起加载，启动前设置 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`。写在 `additionalDirectories` 里的目录只给文件访问，不加载 CLAUDE.md、rules 和 skills。
+会话里用 `/add-dir`。要一直带上，把路径写进 `permissions.additionalDirectories`。`--add-dir` 让 Claude 能读和改这些目录里的文件，路径必须是已存在的目录，大多数 `.claude/` 配置不会从这些目录发现。
+
+用 `--add-dir` 或 `/add-dir` 时，对方的 skills 会加载；要连 CLAUDE.md 和 rules 一起加载，启动前设置 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`。写在 `additionalDirectories` 里的目录只给文件访问，不加载 CLAUDE.md、rules 和 skills。
 
 Codex 加多目录，同一天核对过 [CLI reference](https://developers.openai.com/codex/cli/reference) 和 [config reference](https://developers.openai.com/codex/config-reference)：
 
@@ -400,7 +411,7 @@ codex --add-dir ../web --add-dir ../contracts
 9. 分析最近 14 天最慢的 PR。写明时区、起止时间和数据缺口。没有读到的时长不要补。
 10. 复盘最近 14 天的 bug、返工、回滚和重复修改，提炼共因，并建议规则、自动化或 skill。不要直接改我的全局配置。
 
-第 9 条和第 10 条都由 `dev-retro` 的近期返工完成。天数换成自己的 N。原帖里的 `XX` 只是占位。
+第 9 条和第 10 条都由 `dev-retro` 的近期返工完成，天数换成自己的 N。
 
 | 项 | 原则 | 放在哪里 | 不适用 |
 | --- | --- | --- | --- |
@@ -486,11 +497,12 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 | `./scripts/install.sh --cursor-skills` | 额外链接到 `$HOME/.cursor/skills` |
 | `./scripts/install.sh --hooks-into DIR` | 把 hook 示例复制进已存在的项目目录 |
 | `./scripts/install.sh --home DIR` | 安装到别的主目录。目录必须已经存在 |
+| `./scripts/install.sh --codex-home DIR` | 指定 Codex 家目录，默认 `$CODEX_HOME` 或 `$HOME/.codex` |
 | `./scripts/uninstall.sh` | 按清单撤销。没有清单就不删 |
 
 `--home` 存在时忽略环境变量 `CODEX_HOME`。真实安装如果设置了 `CODEX_HOME`，全局 `AGENTS.md` 会放进那个目录。技能仍在 `$HOME/.agents/skills`。
 
-早先把仓库根目录的 `AGENTS.md` 链到用户目录，并用 `ln -sfn` 覆盖同名 skill。那个根文件现在只写维护说明。已有旧文件时，先自己留副本，再用 `--backup-and-link`。`CLAUDE.md` 里还有要留的文字时加上 `--import-into-existing`。可以先 `--dry-run`。脚本不会再询问一次，这两个参数就是明确选择。
+已有的 `AGENTS.md` 或同名 skill 不是本工具建的链接时，先自己留副本，再用 `--backup-and-link`；`CLAUDE.md` 里还有要留的文字时加 `--import-into-existing`。可以先 `--dry-run`。这两个参数就是明确选择，脚本不再询问。
 
 ## 目录
 
@@ -517,7 +529,7 @@ skills/work-research/SKILL.md     调研
 skills/work-watch/SKILL.md        巡检和每日简报
 skills/work-oncall/SKILL.md       答疑和工单
 skills/work-data/SKILL.md         取数和指标分析
-templates/                        摸底、方案、计划、交付、复盘、排障、手册、写作规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
+templates/                        摸底、方案、计划、交付、复盘、排障、手册、汇报、整理、调研、写作与画图规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
 templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样式表和骨架
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
@@ -551,11 +563,11 @@ tests/test-install.sh
 - ExecPlan 文章已归档，本仓库只保留里程碑、每步验收、决策日志和进度：<https://cookbook.openai.com/articles/codex_exec_plans>
 - 十条提示的来源：<https://x.com/Khazix0918/status/2122268349707219333>
 
-技能文件只用共通的 `name` 和 `description`。`description` 是一行，短于 500 字。
+技能文件的 frontmatter 只用共通的 `name` 和 `description`；手动命令另加 Claude Code 的 `disable-model-invocation: true`，Codex 侧用 `agents/openai.yaml` 关闭隐式调用。`description` 是一行，短于 500 字。
 
 ## 限制
 
-- 安装脚本在 Linux 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。在 macOS 上，`TMPDIR` 默认在 `/var/folders` 下，而 `/var` 是指向 `/private/var` 的符号链接，`--hooks-into` 会因为「上级是符号链接」跳过复制，测试在这一步失败；把 `TMPDIR` 设成真实路径（例如 `/private/tmp/...`）后可以跑完。测试还会检查真实 `~/.claude` 有没有变化，Claude Code 正在运行时它自己会写备份，这时可以把 `HOME` 临时指到一个空目录再跑。
+- 安装脚本在 Linux 和 macOS 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。测试把环境变量 `HOME` 指到一个空的诱饵目录，检查脚本只写 `--home` 指定的位置。
 - 没有在本环境启动 Codex、Claude Code 或 Cursor，所以没有观察它们是否实际加载这些链接。
 - `AGENTS.override.md` 会挡住全局 `AGENTS.md`。项目说明超过 Codex 的字节上限时，后面的内容会被截断。
 - 清单丢了之后，卸载不会猜测哪些链接该删。
@@ -563,5 +575,5 @@ tests/test-install.sh
 - Stop hook 在命令没配置或脚本出错时放行。Codex 前缀规则只匹配命令开头，挡不住所有 force push 写法。
 - spec-kit 除 Copilot 以外的 `--integration` 值没有逐个核实。`example-skills` 会装上一整组示例，没有看到只装 webapp-testing 的官方命令。superpowers 没有看到「只对当前仓库启用」的官方开关。
 - 上面的 X 帖是通过公开页面读的，不是通过本机的 X 接口。
-- dev 的六个阶段只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
+- dev 的七步流程只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
 - 仓库里没有凭据、私人对话或某台机器专用的路径。公司内部的约定放在本机的 `~/.agents/agent-kit.local.md`，不进仓库。
