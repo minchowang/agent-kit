@@ -30,6 +30,8 @@ RULES = [
 CONTRAST = re.compile(r"不是[^。；\n]{1,20}?而是|(看似|表面上)[^。；\n]{1,20}?实则|不在[^。；\n]{1,20}?而在|你以为[^。；\n]{1,20}?其实")
 BOLD_COLON = re.compile(r"^\s*(?:[-*]\s*)?\*\*[^*\n]+(?:\*\*\s*[：:]|[：:]\*\*)")
 EMPTY_SECTION = re.compile(r"^(无|暂无|不涉及|N/A)[。.]?$")
+LONG_PARAGRAPH = 250
+URL = re.compile(r"<https?://[^>]*>|\(https?://[^)]*\)|https?://\S+")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 MARK = re.compile(r":\s*([^:【\n]+?)\s*【(增|改|复用)】")
 STATES = {"增", "改", "复用"}
@@ -174,6 +176,27 @@ def check_design(found, raw, lines, folder):
                 found.append((0, "图与清单不一致", f"{name} 图上是{state}，清单是{names[hit]}"))
 
 
+def check_length(found, lines):
+    units, start, buf = [], 0, []
+    for no, line in enumerate(lines + [""], 1):
+        s = line.strip()
+        item = re.match(r"^([-*]|\d+\.)\s", s)
+        if not s or s.startswith(("#", "|", ">")) or item:
+            if buf:
+                units.append((start, "".join(buf)))
+                buf = []
+            if item:
+                units.append((no, s))
+            continue
+        if not buf:
+            start = no
+        buf.append(s)
+    for no, text in units:
+        size = len(re.sub(r"\s", "", URL.sub("", text)))
+        if size > LONG_PARAGRAPH:
+            found.append((no, "段落过长", f"{size} 字，拆开或改成图表"))
+
+
 def check_scale(found, kind, lines):
     where, label = ("目标", "性能与容量要求") if kind == "DESIGN.md" else ("现状怎么跑", "规模")
     line = next((l for l in section(lines, where) if l.strip().startswith(label)), None)
@@ -250,6 +273,7 @@ def check(path, use_external=True):
     bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
     if len(bold) >= 3:
         found.append((bold[0], "加粗冒号排比", f"{len(bold)} 行"))
+    check_length(found, lines)
     for no, line in enumerate(lines, 1):
         if line.startswith("#"):
             rest = [l.strip() for l in lines[no:] if l.strip()]

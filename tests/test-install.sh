@@ -227,7 +227,7 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-che
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
   fail "doc-check 应拦住带痕迹的文档"
 fi
-for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 加粗冒号排比 空章节; do
+for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 加粗冒号排比 空章节 段落过长; do
   grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check 没有发现：$item"
 done
 grep -q '文档写法' "$ROOT/skills/dev/SKILL.md" || fail "dev 缺少文档写法"
