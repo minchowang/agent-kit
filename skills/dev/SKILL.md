@@ -38,7 +38,11 @@ description: 研发的总入口：为业务需求定位改动仓库，跨仓库�
 | 手册 runbook | `dev-runbook` | 把反复执行的操作写成运维手册 | 手册 |
 | 接着做 resume、进度 status | `dev` | 读 `progress.md` 恢复或回报进度 | 回报 |
 
-上游 skill 的对照、覆盖和三个工具的降级在 `references/pstack.md`。一次做完或进入某一步之前先读它。装了 pstack 才用里面的上游 skill；读不到就写「未加载 pstack：」加上 skill 名，继续本仓库的步骤。不要把 `/poteto-mode` 整段套上来，它会路由到会自行合并的 shipping 和 autopilot-full。
+上游 skill 的对照、覆盖和三个工具的读法在 `references/pstack.md`。一次做完或进入某一步之前先读它。
+
+本机副本在 `$HOME/.agent-kit/pstack/current`。三个工具能发现的手动 skill 在 `~/.agents/skills` 和 `~/.claude/skills`，指向同一份副本。读得到对应 `SKILL.md` 再用上游步骤。读不到就写「未加载 pstack：」加上 skill 名，继续本仓库的步骤。
+
+不要调用 `/poteto-mode`。它会路由到会自行合并的 shipping 和 autopilot-full。合并、生产发布、生产配置或数据以共享规则的停点为准，高于上游 principle-never-block-on-the-human。
 
 交付流程的顺序是：摸底 → 方案 → 方案评审 → 拆解 → 开发 → 代码评审 → 联调。需求还叫不出一个问题时，先按 `references/pstack.md` 的「开工前」请用户跑 `/reframe`。已经能写成验收样例就直接摸底。`/sharpen` 只在用户点名时跑，并且只改写、不开工。评审出现两次，方案评审之后由用户拿去和同事评审并定案。
 

@@ -3,6 +3,8 @@
 # 默认只在目标不存在时创建链接；已有文件必须显式选择备份或追加。
 # 建立链接时只使用不带覆盖选项的 ln。已有目标先失败，再由显式参数备份。
 set -euo pipefail
+# 读 pstack 副本的脚本时不要在仓库里留下字节码。
+export PYTHONDONTWRITEBYTECODE=1
 
 source_path=${BASH_SOURCE[0]}
 while [ -L "$source_path" ]; do
@@ -42,6 +44,8 @@ usage() {
                              Cloud Agent 的技能同步只包含 ~/.cursor/skills。
   --hooks-into DIR           把 templates/hooks 的示例复制到这个已存在的项目目录。
                              默认不复制。已有文件不覆盖，符号链接目录不跟随。
+  --update-pstack            仅当用户明确要求时，对照上游并在映射通过后更换本机 pstack 副本。
+                             不改仓库里的 pstack.pin。没有差异或校验失败时保留已有副本。
   --dry-run                  只打印计划，不修改文件。
   -h, --help                 显示本说明。
 EOF
@@ -56,6 +60,7 @@ DO_LEGACY=0
 DO_CURSOR=0
 SKIP_CODEX_RULES=0
 DRY=0
+DO_UPDATE_PSTACK=0
 HOOKS_INTO=""
 
 while [ $# -gt 0 ]; do
@@ -98,6 +103,10 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || die "--hooks-into 需要一个已存在的项目目录"
       HOOKS_INTO=$2
       shift 2
+      ;;
+    --update-pstack)
+      DO_UPDATE_PSTACK=1
+      shift
       ;;
     --dry-run)
       DRY=1
@@ -500,6 +509,184 @@ plan_hook_file() {
   plan_line "复制示例：$dest"
 }
 
+pstack_value() {
+  local key=$1
+  [ -f "$WORK/pstack-status" ] || return 0
+  awk -F '\t' -v key="$key" '$1 == key { value = $2 } END { printf "%s", value }' "$WORK/pstack-status"
+}
+
+pstack_dir_blocked() {
+  local path=$1
+  if [ -L "$path" ]; then
+    return 0
+  fi
+  if [ -e "$path" ] && [ ! -d "$path" ]; then
+    return 0
+  fi
+  return 1
+}
+
+prepare_pstack() {
+  local update_word
+  : > "$WORK/pstack-status"
+  : > "$WORK/pstack-skills"
+  : > "$WORK/pstack-drops"
+  : > "$WORK/pstack-conflicts"
+  : > "$WORK/pstack-error"
+  if [ -L "$HOME/.agent-kit/pstack" ]; then
+    add_conflict "拒绝跟随符号链接：$HOME/.agent-kit/pstack"
+    return 0
+  fi
+  if [ -e "$HOME/.agent-kit/pstack" ] && [ ! -d "$HOME/.agent-kit/pstack" ]; then
+    add_conflict "路径已存在但不是目录：$HOME/.agent-kit/pstack"
+    return 0
+  fi
+  if [ "$DO_UPDATE_PSTACK" -eq 1 ]; then
+    python3 "$SCRIPT_DIR/pstack-pin.py" prepare --home "$HOME" --repo "$REPO_ROOT" --work "$WORK" --update \
+      || update_word=fail
+  else
+    python3 "$SCRIPT_DIR/pstack-pin.py" prepare --home "$HOME" --repo "$REPO_ROOT" --work "$WORK" \
+      || update_word=na
+  fi
+  if [ -n "${update_word:-}" ]; then
+    warn "pstack 准备失败，不改动已有副本。"
+    printf 'mode\tskip\nupdate\t%s\nreused\t0\nunchanged\t0\n' "$update_word" > "$WORK/pstack-status"
+  fi
+  if [ "$(pstack_value mode)" = "conflict" ] && [ -s "$WORK/pstack-conflicts" ]; then
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      add_conflict "$line"
+    done < "$WORK/pstack-conflicts"
+  fi
+}
+
+preflight_pstack_root() {
+  local root=$1
+  local prefix=$2
+  local wrapper name
+  wrapper=$(pstack_value wrapper)
+  [ -n "$wrapper" ] || return 0
+  if pstack_dir_blocked "$(dirname "$root")" || pstack_dir_blocked "$root"; then
+    return 0
+  fi
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    preflight_link "$prefix-$name" "$root/$name" "$wrapper/$name" skill
+  done < "$WORK/pstack-skills"
+}
+
+preflight_pstack() {
+  local mode wrapper name dest
+  mode=$(pstack_value mode)
+  wrapper=$(pstack_value wrapper)
+  if [ "$mode" = "link" ]; then
+    if pstack_dir_blocked "$HOME/.agents"; then
+      :
+    else
+      preflight_pstack_root "$CODEX_SKILLS" pstack-codex
+    fi
+    if pstack_dir_blocked "$HOME/.claude"; then
+      :
+    else
+      preflight_pstack_root "$CLAUDE_SKILLS" pstack-claude
+    fi
+    if [ "$DO_LEGACY" -eq 1 ]; then
+      preflight_pstack_root "$LEGACY_SKILLS" pstack-legacy
+    fi
+    if [ "$DO_CURSOR" -eq 1 ]; then
+      preflight_pstack_root "$CURSOR_SKILLS" pstack-cursor
+    fi
+  elif [ "$mode" = "official" ] && [ -n "$wrapper" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      for dest in "$CODEX_SKILLS/$name" "$CLAUDE_SKILLS/$name" "$LEGACY_SKILLS/$name" "$CURSOR_SKILLS/$name"; do
+        if is_same_link "$dest" "$wrapper/$name"; then
+          printf '%s\t%s\n' "$dest" "$wrapper/$name" >> "$WORK/pstack-drops"
+          plan_line "去掉重复的 pstack 链接：$dest"
+        fi
+      done
+    done < "$WORK/pstack-skills"
+  fi
+}
+
+apply_pstack() {
+  local mode wrapper name dest expected ready
+  ready=0
+  if python3 "$SCRIPT_DIR/pstack-pin.py" activate --home "$HOME" --work "$WORK"; then
+    ready=1
+  else
+    warn "pstack 副本没有写入。已有安装保持不变。"
+  fi
+  mode=$(pstack_value mode)
+  wrapper=$(pstack_value wrapper)
+  if [ "$ready" -eq 1 ] && [ "$mode" = "link" ] && [ -n "$wrapper" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      apply_link "pstack-codex-$name" "$CODEX_SKILLS/$name" "$wrapper/$name"
+      apply_link "pstack-claude-$name" "$CLAUDE_SKILLS/$name" "$wrapper/$name"
+      if [ "$DO_LEGACY" -eq 1 ]; then
+        apply_link "pstack-legacy-$name" "$LEGACY_SKILLS/$name" "$wrapper/$name"
+      fi
+      if [ "$DO_CURSOR" -eq 1 ]; then
+        apply_link "pstack-cursor-$name" "$CURSOR_SKILLS/$name" "$wrapper/$name"
+      fi
+    done < "$WORK/pstack-skills"
+  fi
+  if [ "$ready" -eq 1 ] && [ "$mode" = "official" ] && [ -s "$WORK/pstack-drops" ]; then
+    while IFS=$'\t' read -r dest expected; do
+      [ -n "${dest:-}" ] || continue
+      if is_same_link "$dest" "$expected"; then
+        rm "$dest"
+        info "已去掉重复链接：$dest"
+      fi
+    done < "$WORK/pstack-drops"
+  fi
+}
+
+print_pstack_result() {
+  local mode reused unchanged update official sha version repo_sha
+  mode=$(pstack_value mode)
+  reused=$(pstack_value reused)
+  unchanged=$(pstack_value unchanged)
+  update=$(pstack_value update)
+  official=$(pstack_value official_path)
+  sha=$(pstack_value sha)
+  version=$(pstack_value version)
+  repo_sha=$(pstack_value repo_sha)
+  if [ "$mode" = "official" ]; then
+    info "已有官方 pstack，不再链接第二份。"
+    if [ -n "$official" ]; then
+      info "官方位置：$official"
+    fi
+  fi
+  if [ "$reused" != "1" ] && [ "$update" != "fail" ] && { [ "$mode" = "link" ] || [ "$mode" = "official" ]; }; then
+    info "已获取 pstack 副本。许可 MIT。来源、完整提交和版本写在 $HOME/.agent-kit/pstack 。"
+  fi
+  if [ "$reused" = "1" ]; then
+    info "复用已有 pstack 副本，没有重新下载。"
+  fi
+  if [ "$unchanged" = "1" ]; then
+    info "pstack 已是这次看到的上游，没有更新。"
+  fi
+  if [ "$update" = "fail" ] && [ "$mode" = "link" ]; then
+    info "pstack 没有替换，已有副本保持不变。"
+  fi
+  if [ "$mode" = "skip" ]; then
+    info "未能获取 pstack 副本。已有的 agent-kit 安装保持可用。"
+  fi
+  if [ -s "$WORK/pstack-error" ]; then
+    warn "$(head -n 1 "$WORK/pstack-error")"
+  fi
+  if [ "$DO_UPDATE_PSTACK" -eq 0 ] && [ -n "$repo_sha" ] && [ -n "$sha" ] && [ "$repo_sha" != "$sha" ]; then
+    info "本机 pstack 副本是 $sha 。仓库 pstack.pin 是 $repo_sha 。这次没有改本机钉扎。"
+  fi
+  if [ "$DO_UPDATE_PSTACK" -eq 1 ]; then
+    info "仓库里的 pstack.pin 没有改。"
+  else
+    info "这次没有检查上游，也没有移动本机 pstack 钉扎。要更新副本再运行 ./scripts/install.sh --update-pstack。"
+  fi
+}
+
 preflight_hooks() {
   [ -n "$HOOKS_INTO" ] || return 0
   plan_line "hook 示例目录：$HOOKS_INTO"
@@ -831,6 +1018,8 @@ if [ "$DO_CURSOR" -eq 1 ]; then
 fi
 
 preflight_hooks
+prepare_pstack
+preflight_pstack
 
 if [ -s "$WORK/conflicts" ]; then
   printf '%s\n' "存在冲突，没有修改任何文件：" >&2
@@ -873,12 +1062,13 @@ for name in $SKILL_NAMES; do
     apply_link "cursor-skill-$name" "$CURSOR_SKILLS/$name" "$REPO_ROOT/skills/$name"
   fi
 done
+apply_pstack
 apply_claude
 write_manifest
 apply_hooks
 
 info "完成。规则正文跟着仓库走，更新内容时在仓库里执行 git pull。增加或改名 skill 后要重新运行本脚本。"
-info "pstack 是可选上游，本脚本不安装它。装法和版本钉在 extras.md。没装时 /dev 用自带步骤。"
+print_pstack_result
 info "定时评审模板在 templates/auto-review/。本脚本不复制 workflow，也不写入密钥。"
 if [ "$DO_LEGACY" -eq 1 ]; then
   warn "已额外链接到 $LEGACY_SKILLS。当前 Codex 同时扫描这里和 $CODEX_SKILLS，同名 skill 可能出现两次。"
@@ -898,4 +1088,7 @@ if [ -s "$WORK/backups" ]; then
     [ -n "$backup" ] || continue
     info "  $backup"
   done
+fi
+if [ "$DO_UPDATE_PSTACK" -eq 1 ] && [ "$(pstack_value update)" != "ok" ]; then
+  exit 1
 fi

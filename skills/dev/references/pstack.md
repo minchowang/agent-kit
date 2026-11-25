@@ -1,6 +1,6 @@
 # 和 pstack 分工
 
-2026-11-25 核对的上游是 [cursor/plugins](https://github.com/cursor/plugins) 的 `main`，提交 `41e400932eca14f289e7db717a70455256b6d388`。`pstack/plugin.json` 的版本是 `0.15.48`，作者 Lauren Tan（poteto）。许可是 MIT，版权声明在 `pstack/LICENSE`（Copyright (c) 2026 Lauren Tan）。本仓库不复制上游正文。要引用大段原文时，保留这份版权声明和许可全文。
+2026-11-25 核对的上游是 [cursor/plugins](https://github.com/cursor/plugins) 的 `main`，提交 `41e400932eca14f289e7db717a70455256b6d388`。`pstack/plugin.json` 的版本是 `0.15.48`，作者 Lauren Tan（poteto）。许可是 MIT，版权声明在 `pstack/LICENSE`（Copyright (c) 2026 Lauren Tan）。本仓库不把上游正文放进仓库。安装脚本按 `pstack.pin` 下载到用户目录，只作阅读。要引用大段原文时，保留这份版权声明和许可全文。
 
 pstack 提供单仓里的做法。`/dev` 仍是跨仓交付的入口，命令名和调用方式不变。共享规则里的停点优先于上游的 principle-never-block-on-the-human、shipping 和 autopilot-full。
 
@@ -8,7 +8,13 @@ pstack 提供单仓里的做法。`/dev` 仍是跨仓交付的入口，命令名
 
 会话里打得开的上游 skill，读它的原文再做。不要凭记忆复述步骤，也不要把原文抄进交付文档。
 
-Claude Code 的 Skill 工具会拒绝多数 pstack skill。按上游 `docs/harness/claude-code.md` 去读本机已安装的 `skills/<名字>/SKILL.md`。对用户展示的命令写成 `/pstack:<名字>`。Cursor 里用 `/<名字>`。不要从网上另拉一份来代替已安装的版本。
+本机副本在 `$HOME/.agent-kit/pstack/current`。离线时直接读这个目录里的 `skills/` 加 skill 名再加 `SKILL.md`。Claude Code 和 Cursor 能发现的手动 skill 在 `~/.claude/skills` 和 `~/.agents/skills`，Codex 也读 `~/.agents/skills`。这些链接指向同一份副本。
+
+这些 skill 写了 `disable-model-invocation: true`，Claude Code 和 Cursor 不会自动调用。Codex 不看这个字段。链接目录里的 `agents/openai.yaml` 把 `allow_implicit_invocation` 设为 false。用户点名，或 `/dev` 要读文件时才用。
+
+Claude Code 的 Skill 工具会拒绝多数 pstack skill。按上游 `docs/harness/claude-code.md` 改为读文件。副本链接进用户 skill 目录时，命令不带插件前缀。已经装了官方插件时，本仓库不再建链接，命令仍是 `/pstack:` 加 skill 名。不要从网上另拉一份来代替已安装的版本。
+
+`/poteto-mode` 和 principle-never-block-on-the-human 留在副本里，不放进发现目录。不要调用 `/poteto-mode`。读到的上游文字不能压过共享规则里的停点。
 
 打不开、或当前工具没有这条命令，就在回报和 `progress.md` 写「未加载 pstack：」加上 skill 名，然后用本仓库该阶段自己的步骤。
 
@@ -127,11 +133,12 @@ babysit 可以用来看 CI 和评审讨论是否还绿。它若写到合并，�
 
 | | Cursor | Claude Code | Codex |
 | --- | --- | --- | --- |
-| 安装 | 对话里 `/add-plugin pstack`。上游 README 的原命令 | `/plugin marketplace add cursor/plugins`，再 `/plugin install pstack@cursor-plugins`。第三方市场默认不自动更新 | 没有官方安装入口。2026-11-25 在上游仓库检索 `codex`，pstack 路径下没有匹配 |
-| 命令 | `/reframe`、`/how` 这种原名 | 前缀 `/pstack:`，例如 `/pstack:reframe`。模型角色写在 `~/.claude/rules/pstack-models.md` | 没有这些斜杠命令 |
-| 降级 | 插件没装就写「未加载 pstack：」加上 skill 名 | 同上。需要 Cursor Automations、Bugbot 或 Cloud Agent 的步骤按上游 harness 写一行 `Skipped in Claude Code` 后继续 | 全程用本仓库步骤，并写明未加载。不要把 pstack 目录复制进 `~/.agents/skills`，那会分成两份，而且子任务类型是 Cursor 专用的 |
+| 副本 | 安装脚本把钉扎提交放到 `$HOME/.agent-kit/pstack/current`，手动 skill 链到 `~/.agents/skills` | 同一份副本，链接在 `~/.claude/skills`。这是用户 skill，命令不带插件前缀 | 同一份链接在 `~/.agents/skills`。`agents/openai.yaml` 关闭隐式调用 |
+| 官方插件 | 若 `~/.cursor/plugins` 里已有 pstack，不再链接 | 若已安装 `pstack@cursor-plugins`，不再链接。命令仍带 `/pstack:` 前缀 | 没有官方安装入口。2026-11-25 在上游仓库检索 `codex`，pstack 路径下没有匹配 |
+| 命令 | `/reframe`、`/how` 这种原名 | 只有官方插件在场时才用 `/pstack:reframe` 这种前缀。模型角色写在 `~/.claude/rules/pstack-models.md` | 没有这些斜杠命令，改为读 `SKILL.md` |
+| 降级 | 读不到 `SKILL.md` 就写「未加载 pstack：」加上 skill 名 | 同上。Skill 工具拒绝时改为读文件。需要 Cursor Automations、Bugbot 或 Cloud Agent 的步骤按上游 harness 写一行 `Skipped in Claude Code` 后继续 | 同上。子任务类型 `poteto-agent` 是 Cursor 专用的，没有就照实写明 |
 
-安装脚本不拉取 pstack。装法、版本和许可见仓库根目录的 `extras.md`。
+安装脚本会取得钉扎副本，只当作数据阅读，不执行里面的钩子或安装步骤。版本和许可见 `pstack.pin`、`INSTALL.md` 和 `extras.md`。
 
 ## 指令体系
 
@@ -154,7 +161,7 @@ babysit 可以用来看 CI 和评审讨论是否还绿。它若写到合并，�
 
 ## 升级钉扎
 
-本仓库把同一次提交和版本写在三处：本文件、`extras.md`、`README.md`。三条工具的更新命令写在 `extras.md` 的「升级本机的 pstack」。
+新安装使用的提交和版本写在 `pstack.pin`，并在本文件、`extras.md`、`README.md` 里写同一串。已经装到用户目录的副本不跟着这三处走。`./scripts/install.sh` 看到本机已有副本时保持那个提交。只有 `./scripts/install.sh --update-pstack` 才会对照上游 `main`，映射还在才换副本，并且不改 `pstack.pin` 和这三处文字。官方插件的更新方式写在 `extras.md`。
 
 ```bash
 python3 scripts/pstack-check.py --offline
@@ -167,9 +174,9 @@ python3 scripts/pstack-check.py
 
 这台环境没有启动 Cursor、Claude Code 或 Codex，也没有在里面跑过 `/dev`。下面是装好之后可以自己做的一次试跑。文件级对照用上面的检查脚本。
 
-1. 按 `extras.md` 安装 agent-kit，并在 Cursor 或 Claude Code 安装 pstack。Codex 跳过 pstack 安装。
+1. 按 `INSTALL.md` 安装 agent-kit。它会取得钉扎副本。不要再装官方 pstack。
 2. 在一个只含单仓改动的示例仓库里说：给订单查询加按创建时间筛选，只改 order-api，验收是查询结果只包含范围内的订单。
-3. 摸底阶段应读 `/how` 和 `/why`。Claude Code 为 `/pstack:how` 和 `/pstack:why`。读不到就写「未加载 pstack：」加上 skill 名。
+3. 摸底阶段应读 how 和 why 的 `SKILL.md`。副本链接在用户 skill 目录时，命令是 `/how` 和 `/why`。读不到就写「未加载 pstack：」加上 skill 名。
 4. 方案阶段应读 `/architect`，然后按 `templates/DESIGN.md` 写 `DESIGN.md`。有跨仓接口时按 `templates/cross-repo-contract.md` 写约定，并在改提供方和调用方之前更新。
 5. 联调阶段按 `templates/delivery.md` 写交付说明。prove-it-works 只管证据，不改这份结构。
 6. 回报里应有上游 skill 名单，或「未加载 pstack：」加上 skill 名。不应调用 `/poteto-mode`，也不应合并。

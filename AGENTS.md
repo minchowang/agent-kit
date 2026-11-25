@@ -5,7 +5,7 @@
 ## 分层
 
 - 根目录 `AGENTS.md` 和 `CLAUDE.md`：维护这个仓库时给 Codex 和 Claude Code 看。
-- `INSTALL.md`：给 agent 的安装说明。它不改 `scripts/install.sh` 的行为。
+- `INSTALL.md`：给 agent 的安装说明，包括钉扎的 pstack 副本和手动更新。脚本仍不覆盖已有用户文件。
 - `shared/AGENTS.md`：用户全局规则。开头是执行纪律，后面的根因、问题定义和多阶影响按需使用。
 - `skills/`：两个会自动触发的总入口，其余命令只能手动调用。
   - dev 管改代码和数据的研发交付：dev-explore、dev-design、dev-plan、dev-build、dev-review、dev-verify、dev-options、dev-audit、dev-retro、dev-rca、dev-runbook。
@@ -13,7 +13,7 @@
   - 新命令按对象选前缀：面向代码和研发过程的用 `dev-`，包括只读的分析和报告；面向信息收集、沟通和汇报的用 `work-`。两边都要在 frontmatter 加 `disable-model-invocation: true`，并放一个 `agents/openai.yaml` 关闭 Codex 的隐式调用，再加进 `scripts/lib.sh` 的 `SKILL_NAMES`。
   - 不再新增会自动触发的入口。两边共用的规则写进 `shared/AGENTS.md`，共用的写法写进 `templates/WRITING.md`，不在各命令里复制。
   - 内部平台的命令、地址和默认值写进用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库。
-  - pstack 是单仓做法的上游，不 vendored。对照和覆盖写在 `skills/dev/references/pstack.md`，停点写在 `shared/AGENTS.md`。不要把上游正文抄进本仓库。
+  - pstack 是单仓做法的上游。仓库里不放上游正文。安装时按 `pstack.pin` 把该提交下载到用户目录，只作阅读。对照和覆盖写在 `skills/dev/references/pstack.md`，停点写在 `shared/AGENTS.md`。
 - `templates/`：项目可以复制的摸底、方案、计划、交付和说明骨架。安装脚本默认不复制。
 - `templates/hooks/`：hook 示例。默认不安装，只有 `--hooks-into` 或用户自己复制时才进入项目。
 

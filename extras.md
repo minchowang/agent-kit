@@ -8,19 +8,25 @@
 
 <https://github.com/cursor/plugins/tree/main/pstack>，MIT，Copyright (c) 2026 Lauren Tan。作者 Lauren Tan（poteto）。
 
-这是 `/dev` 各阶段的单仓做法上游。本仓库只引用，不复制正文。分工、覆盖规则和 Codex 降级写在 `skills/dev/references/pstack.md`。共享规则里的合并、发布和关键业务决定优先于 principle-never-block-on-the-human、shipping 和 autopilot-full。
+这是 `/dev` 各阶段的单仓做法上游。本仓库只引用，不把正文放进仓库。分工、覆盖规则和三个工具的读法写在 `skills/dev/references/pstack.md`。共享规则里的合并、发布和关键业务决定优先于 principle-never-block-on-the-human、shipping 和 autopilot-full。
 
-2026-11-25 核对的版本是 `plugin.json` 的 `0.15.48`，所在 `main` 提交是 `41e400932eca14f289e7db717a70455256b6d388`。安装后固定在这次核对的版本，不要总跟默认分支。Claude Code 对第三方市场默认关闭自动更新。
+2026-11-25 核对的版本是 `plugin.json` 的 `0.15.48`，所在 `main` 提交是 `41e400932eca14f289e7db717a70455256b6d388`。机器可读的钉扎在仓库根的 `pstack.pin`。新安装按这个文件取副本，不要总跟默认分支。
 
-2026-11-25 从上游 README 读到的安装方式：
+`scripts/install.sh` 把这一份下载到 `$HOME/.agent-kit/pstack/current`，只作阅读，不执行上游的安装步骤或 hook。已经有官方 pstack 时不再往 skill 目录做链接。日常更新 agent-kit 不会移动这份副本。
+
+2026-11-25 从上游 README 读到的官方安装方式如下。不要和上面的副本同时启用。
 
 - Cursor：在对话里运行 `/add-plugin pstack`
 - Claude Code：`/plugin marketplace add cursor/plugins`，然后 `/plugin install pstack@cursor-plugins`。命令带前缀，例如 `/pstack:poteto-mode`
-- Codex：上游没有安装入口。不要把 pstack 目录复制到 `~/.agents/skills`
+- Codex：上游没有安装入口。本仓库的副本通过 `~/.agents/skills` 里的链接阅读，不要再复制第二份目录
 
-安装脚本不执行这些命令。本机怎么更新、怎么改钉扎，见下面两节。
+安装脚本不执行这些官方命令。
 
 ## 升级本机的 pstack
+
+本仓库副本的更新命令是 `./scripts/install.sh --update-pstack`。它对照上游 `main`，映射还在才替换副本。没有差异或校验失败时保留原件，并且不改 `pstack.pin`。
+
+下面是官方插件自己的更新方式。装了官方插件就不要再链接本仓库的副本。
 
 Cursor 的上游 README 只写了 `/add-plugin pstack`，没有写更新命令。
 
@@ -32,20 +38,20 @@ Claude Code 第三方市场默认不自动更新。在 `/plugin` 里打开 `curs
 
 市场钉到完整小写提交时，更新市场不会跟着 `main` 走。见 <https://code.claude.com/docs/en/plugins/marketplace-reference>。`plugin.json` 写了版本时，版本字符串不变，`claude plugin update` 可能显示已经最新并跳过新提交。见 <https://code.claude.com/docs/en/plugins/host-marketplace>。这次钉的版本是 `0.15.48`，所以只看命令输出不够。
 
-Codex 没有官方安装入口，没有可升级的那一份。要看上游时，打开钉扎提交上的 GitHub 目录，不要复制进 `~/.agents/skills`。
+Codex 没有官方安装入口。本仓库副本的更新只用上一节的 `--update-pstack`，不要另复制一份目录。
 
 ## 改本仓库的钉扎
 
-三处都要改成同一次提交和同一个 `plugin.json` 版本：`extras.md`、`README.md`、`skills/dev/references/pstack.md`。
+`pstack.pin` 和三处文档都要改成同一次提交和同一个 `plugin.json` 版本。三处是 `extras.md`、`README.md`、`skills/dev/references/pstack.md`。这只影响还没有本机副本的新安装。已经装过的机器要换副本，必须由用户明确要求后再跑 `--update-pstack`。
 
 ```bash
 python3 scripts/pstack-check.py --offline
 python3 scripts/pstack-check.py
 ```
 
-第一条只对本地三处。第二条读 GitHub。退出码 0 表示钉扎等于 `main`，且映射到的 skill 都在。退出码 2 表示钉扎落后于 `main`。退出码 1 表示三处不一致，或钉扎提交里缺了映射到的名字。
+第一条只对 `pstack.pin` 和本地三处。第二条读 GitHub。退出码 0 表示钉扎等于 `main`，且映射到的 skill 都在。退出码 2 表示钉扎落后于 `main`。退出码 1 表示文件不一致，或钉扎提交里缺了映射到的名字。
 
-看差异时打开 `https://github.com/cursor/plugins/compare/41e400932eca14f289e7db717a70455256b6d388...main`。核对 `pstack/skills/` 和 `harness/pstack/claude-code/skills/`。Claude Code 装的是 harness 那棵树。映射表里的名字还在，才改三处钉扎。名字没了，先改 `skills/dev/references/pstack.md` 的对照，再改钉扎。
+看差异时打开 `https://github.com/cursor/plugins/compare/41e400932eca14f289e7db717a70455256b6d388...main`。核对 `pstack/skills/` 和 `harness/pstack/claude-code/skills/`。Claude Code 的官方插件装的是 harness 那棵树。映射表里的名字还在，才改 `pstack.pin` 和三处文档。名字没了，先改 `skills/dev/references/pstack.md` 的对照，再改钉扎。
 
 优先用工具自带的命令，而不是再装一套相近的 skill：
 

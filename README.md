@@ -29,6 +29,8 @@ git pull
 
 只改规则或 skill 的文字时，`git pull` 就够，链接指向仓库文件。增加或改名 skill 之后要再跑一次安装脚本。目标已经正确时，它不会改文件。
 
+更新 agent-kit 不会移动本机 pstack 副本，也不会改 `pstack.pin`。用户明确要求更新这份副本时，再运行 `./scripts/install.sh --update-pstack`。没有差异或校验失败时，原来的副本留着。
+
 从旧版本升级时，旧命令对应如下。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
 
 | 旧命令 | 现在用 |
@@ -143,7 +145,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 ### 和 pstack 分工
 
-pstack（Lauren Tan，MIT，<https://github.com/cursor/plugins/tree/main/pstack>）提供单仓做法。`/dev` 仍负责跨仓交付，现有命令名和「`/dev` 后面跟动作」不变。操作细则在 `skills/dev/references/pstack.md`。安装脚本不安装 pstack，装法在 `extras.md`。
+pstack（Lauren Tan，MIT，<https://github.com/cursor/plugins/tree/main/pstack>）提供单仓做法。`/dev` 仍负责跨仓交付，现有命令名和「`/dev` 后面跟动作」不变。操作细则在 `skills/dev/references/pstack.md`。安装脚本按 `pstack.pin` 取得这一份副本，只把手动 skill 链到工具能发现的目录。不执行上游安装钩子，也不要再装官方插件。副本和仓库钉扎的更新方式在 `INSTALL.md`。
 
 | 阶段 | 命令 | 上游 | 本仓库仍负责 |
 | --- | --- | --- | --- |

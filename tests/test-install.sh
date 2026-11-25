@@ -107,7 +107,7 @@ expect_code() {
 stage_repo() {
   local dest=$1
   mkdir -p "$dest"
-  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
+  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$ROOT/pstack.pin" "$dest/"
   chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh"
 }
 
@@ -334,13 +334,16 @@ for item in dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-
 done
 grep -F -q 'Bash(gh pr merge *)' "$ROOT/templates/hooks/claude/settings.example.json" || fail "Claude 示例没有拒绝合并"
 grep -q 'gh", "pr", "merge"' "$ROOT/templates/hooks/codex/rules/default.rules" || fail "Codex 示例没有拒绝合并"
-grep -q '本脚本不安装它' "$ROOT/scripts/install.sh" || fail "安装脚本没有说明不安装 pstack"
+grep -q '没有重新下载' "$ROOT/scripts/install.sh" || fail "安装脚本没有说明重复安装不下载 pstack"
+grep -q -- '--update-pstack' "$ROOT/scripts/install.sh" || fail "安装脚本没有手动更新 pstack 的入口"
 grep -q 'INSTALL.md' "$ROOT/README.md" || fail "README 没有指向安装说明"
 grep -q '/plugin marketplace add minchowang/agent-kit' "$ROOT/README.md" || fail "README 没有写 Claude 的市场命令"
 grep -q 'From GitHub Repository' "$ROOT/README.md" || fail "README 没有写 Cursor 的 GitHub 导入"
 grep -q 'skill-installer' "$ROOT/INSTALL.md" || fail "安装说明没有写 Codex 的单 skill 安装器"
 grep -q '不要加 `--backup-and-link`' "$ROOT/INSTALL.md" || fail "安装说明没有禁止默认覆盖"
-grep -q '本脚本不安装它' "$ROOT/INSTALL.md" || fail "安装说明没有要求核对不安装 pstack"
+grep -q '没有重新下载' "$ROOT/INSTALL.md" || fail "安装说明没有写重复安装不下载"
+grep -q -- '--update-pstack' "$ROOT/INSTALL.md" || fail "安装说明没有分开写 pstack 更新"
+grep -q '本脚本不复制 workflow' "$ROOT/INSTALL.md" || fail "安装说明没有保留不复制 workflow"
 python3 - "$ROOT" <<'PY' || fail "官方清单不完整"
 import json, sys
 from pathlib import Path
@@ -358,10 +361,10 @@ assert codex["plugins"][0]["source"]["path"] == "./"
 assert plugin["name"] == "agent-kit"
 print("官方清单可读")
 PY
-python3 "$ROOT/scripts/pstack-check.py" --offline || fail "pstack 钉扎检查未通过"
+python3 -B "$ROOT/scripts/pstack-check.py" --offline || fail "pstack 钉扎检查未通过"
 neg="$BASE/pstack-drift"
 mkdir -p "$neg/skills/dev/references"
-cp "$ROOT/extras.md" "$ROOT/README.md" "$neg/"
+cp "$ROOT/extras.md" "$ROOT/README.md" "$ROOT/pstack.pin" "$neg/"
 cp "$ROOT/skills/dev/references/pstack.md" "$neg/skills/dev/references/pstack.md"
 sed -i 's/0.15.48/0.0.0/' "$neg/extras.md"
 if python3 "$ROOT/scripts/pstack-check.py" --offline --root "$neg" > "$BASE/pstack-drift.out"; then
@@ -394,6 +397,22 @@ ok "文档覆盖十条和官方来源"
 "$ROOT/scripts/uninstall.sh" --help >/dev/null
 assert_real_untouched
 ok "帮助命令不写文件"
+
+build_pstack_fixture() {
+  local src="$BASE/pstack src"
+  local plugin="$src/plugins-fixture/pstack"
+  local name
+  mkdir -p "$plugin/skills"
+  printf 'MIT License\n\nCopyright (c) 2026 Lauren Tan\n' > "$plugin/LICENSE"
+  printf '%s\n' '{"name":"pstack","version":"0.15.48"}' > "$plugin/plugin.json"
+  while IFS= read -r name; do
+    mkdir -p "$plugin/skills/$name"
+    printf '%s\n' "---" "name: $name" "description: fixture" "disable-model-invocation: true" "---" "# $name" "fixture body" > "$plugin/skills/$name/SKILL.md"
+  done < <(python3 "$ROOT/scripts/pstack-pin.py" names --kind all)
+  tar -C "$src" -czf "$BASE/pstack-fixture.tar.gz" plugins-fixture
+  export AGENT_KIT_PSTACK_TARBALL="$BASE/pstack-fixture.tar.gz"
+}
+build_pstack_fixture
 
 repo="$BASE/repo with spaces/agent kit"
 home="$BASE/home with spaces"
@@ -451,7 +470,10 @@ expect_ok "$home" "$uninstall"
 [ ! -e "$home/.codex/AGENTS.md" ] || fail "卸载后全局规则链接还应删除"
 [ ! -L "$home/.agents/skills/dev-options" ] || fail "卸载后 skill 链接还应删除"
 [ ! -e "$home/.claude/agent-kit" ] || fail "卸载后应删除空的 agent-kit 目录"
-[ ! -e "$home/.agent-kit" ] || fail "卸载后应删除清单目录"
+[ ! -e "$home/.agent-kit/manifest" ] || fail "卸载后应删除清单"
+[ -d "$home/.agent-kit/pstack/current" ] || fail "卸载不应删除 pstack 副本"
+[ ! -L "$home/.agents/skills/how" ] || fail "卸载后应去掉 pstack 链接"
+[ ! -L "$home/.claude/skills/how" ] || fail "卸载后应去掉 Claude 侧的 pstack 链接"
 cmp -s "$home/.codex/config.toml" <(printf 'keep-me\n') || fail "卸载删掉了 Codex 的其他配置"
 cmp -s "$home/.claude/settings.json" <(printf 'keep-settings\n') || fail "卸载删掉了 Claude 的其他配置"
 cmp -s "$home/.agents/skills/other/SKILL.md" <(printf 'other-skill\n') || fail "卸载删掉了其他 skill"
@@ -805,6 +827,116 @@ expect_ok "$legacy_home" "$uninstall"
 [ ! -e "$legacy_home/.codex/skills/dev-options" ] || fail "卸载应删除旧路径上的 skill 链接"
 cmp -s "$legacy_home/.codex/skills/.system/keep" <(printf 'system-skill\n') || fail "卸载影响了 .system"
 ok "旧 Codex skills 路径只有显式参数才写，并且不碰 .system"
+
+capture_install() {
+  local home=$1
+  shift
+  set +e
+  env HOME="$REAL_HOME" CODEX_HOME="$BASE/env-codex-home" "$install" --home "$home" "$@" >"$BASE/pstack-out.txt" 2>"$BASE/pstack-err.txt"
+  STATUS=$?
+  set -e
+  assert_real_untouched
+}
+
+pstack_home="$BASE/pstack home"
+mkdir -p "$pstack_home"
+capture_install "$pstack_home"
+[ "$STATUS" -eq 0 ] || fail "pstack 副本安装失败：$STATUS"
+grep -q '已获取 pstack 副本' "$BASE/pstack-out.txt" || fail "没有说明已获取 pstack 副本"
+assert_symlink "$pstack_home/.agents/skills/how" "$pstack_home/.agent-kit/pstack/wrappers/how"
+assert_symlink "$pstack_home/.claude/skills/how" "$pstack_home/.agent-kit/pstack/wrappers/how"
+assert_symlink "$pstack_home/.agents/skills/tdd" "$pstack_home/.agent-kit/pstack/wrappers/tdd"
+[ ! -e "$pstack_home/.agents/skills/poteto-mode" ] && [ ! -L "$pstack_home/.agents/skills/poteto-mode" ] || fail "不应把 poteto-mode 放进发现目录"
+[ ! -e "$pstack_home/.claude/skills/principle-never-block-on-the-human" ] || fail "不应把 never-block 放进发现目录"
+grep -q 'allow_implicit_invocation: false' "$pstack_home/.agent-kit/pstack/wrappers/how/agents/openai.yaml" || fail "Codex 包装没有关闭隐式调用"
+grep -q 'MIT' "$pstack_home/.agent-kit/pstack/current/LICENSE" || fail "副本缺少 MIT"
+grep -q 'Lauren Tan' "$pstack_home/.agent-kit/pstack/current/LICENSE" || fail "副本缺少版权声明"
+grep -q '41e400932eca14f289e7db717a70455256b6d388' "$pstack_home/.agent-kit/pstack/pin" || fail "本机钉扎不是仓库 pin"
+grep -q 'fixture body' "$pstack_home/.agent-kit/pstack/current/skills/how/SKILL.md" || fail "不能离线读到 how"
+proven=$(find "$pstack_home/.agent-kit/pstack/versions" -name '*.provenance' -print)
+grep -q 'https://github.com/cursor/plugins' "$proven" || fail "来源记录缺少上游地址"
+grep -q '41e400932eca14f289e7db717a70455256b6d388' "$proven" || fail "来源记录缺少完整提交"
+grep -q 'MIT' "$proven" || fail "来源记录缺少许可"
+cp "$repo_phys/pstack.pin" "$BASE/repo-pin-before"
+bad_tarball="$BASE/pstack-missing.tar.gz"
+rm -f "$bad_tarball"
+AGENT_KIT_PSTACK_TARBALL=$bad_tarball capture_install "$pstack_home"
+[ "$STATUS" -eq 0 ] || fail "重复安装在压缩包缺失时不应失败"
+grep -q '没有重新下载' "$BASE/pstack-out.txt" || fail "重复安装应说明没有重新下载"
+grep -q '保持不变' "$BASE/pstack-out.txt" || fail "重复安装应保持已有链接"
+grep -q 'fixture body' "$pstack_home/.agent-kit/pstack/current/skills/how/SKILL.md" || fail "重复安装后不能离线阅读"
+export AGENT_KIT_PSTACK_TARBALL="$BASE/pstack-fixture.tar.gz"
+export AGENT_KIT_PSTACK_UPSTREAM_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+export AGENT_KIT_PSTACK_ASSUME_MAPPING=1
+capture_install "$pstack_home" --update-pstack
+[ "$STATUS" -eq 0 ] || fail "映射通过时手动更新应成功"
+grep -q 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' "$pstack_home/.agent-kit/pstack/pin" || fail "手动更新没有换本机提交"
+cmp -s "$repo_phys/pstack.pin" "$BASE/repo-pin-before" || fail "手动更新改了仓库 pstack.pin"
+grep -q '仓库里的 pstack.pin 没有改' "$BASE/pstack-out.txt" || fail "没有说明仓库钉扎未改"
+grep -q 'fixture body' "$pstack_home/.agents/skills/how/SKILL.md" || fail "更新后的链接读不到正文"
+AGENT_KIT_PSTACK_TARBALL=$bad_tarball capture_install "$pstack_home" --update-pstack
+[ "$STATUS" -eq 0 ] || fail "上游没有变化时不应失败"
+grep -q '没有更新' "$BASE/pstack-out.txt" || fail "没有差异时应说明没有更新"
+grep -q 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' "$pstack_home/.agent-kit/pstack/pin" || fail "无更新检查改动了本机提交"
+printf 'not a tar\n' > "$BASE/pstack-bad.tar.gz"
+export AGENT_KIT_PSTACK_TARBALL="$BASE/pstack-bad.tar.gz"
+export AGENT_KIT_PSTACK_UPSTREAM_SHA=cccccccccccccccccccccccccccccccccccccccc
+capture_install "$pstack_home" --update-pstack
+[ "$STATUS" -eq 1 ] || fail "更新失败时应返回 1，实际 $STATUS"
+grep -q '没有替换' "$BASE/pstack-out.txt" || fail "更新失败时应说明没有替换"
+grep -q 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' "$pstack_home/.agent-kit/pstack/pin" || fail "更新失败改动了本机提交"
+assert_symlink "$pstack_home/.agents/skills/dev" "$repo_phys/skills/dev"
+grep -q 'fixture body' "$pstack_home/.agent-kit/pstack/current/skills/how/SKILL.md" || fail "更新失败破坏了原副本"
+unset AGENT_KIT_PSTACK_UPSTREAM_SHA AGENT_KIT_PSTACK_ASSUME_MAPPING
+export AGENT_KIT_PSTACK_TARBALL="$BASE/pstack-fixture.tar.gz"
+capture_install "$pstack_home"
+[ "$STATUS" -eq 0 ] || fail "更新 agent-kit 不应失败"
+grep -q 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' "$pstack_home/.agent-kit/pstack/pin" || fail "更新 agent-kit 静默改了 pstack 钉扎"
+grep -q '这次没有改本机钉扎' "$BASE/pstack-out.txt" || fail "没有说明本机钉扎保持不变"
+ok "pstack 副本可重复安装、离线阅读，手动更新失败时保留原件"
+
+conflict_pstack="$BASE/pstack conflict"
+mkdir -p "$conflict_pstack/.agents/skills"
+printf 'user how\n' > "$conflict_pstack/.agents/skills/how"
+fingerprint "$conflict_pstack" "$BASE/pstack-conflict-before"
+expect_code 2 "$conflict_pstack" "$install"
+fingerprint "$conflict_pstack" "$BASE/pstack-conflict-after"
+assert_same_file "$BASE/pstack-conflict-before" "$BASE/pstack-conflict-after"
+[ ! -e "$conflict_pstack/.codex/AGENTS.md" ] || fail "pstack 冲突时不应装上规则"
+[ ! -d "$conflict_pstack/.agent-kit/pstack" ] || fail "pstack 冲突时不应写入副本"
+cmp -s "$conflict_pstack/.agents/skills/how" <(printf 'user how\n') || fail "冲突安装改了用户的 how"
+ok "pstack 链接冲突时不部分安装"
+
+fail_home="$BASE/pstack fail"
+mkdir -p "$fail_home"
+AGENT_KIT_PSTACK_TARBALL="$BASE/pstack-bad.tar.gz" capture_install "$fail_home"
+[ "$STATUS" -eq 0 ] || fail "首次下载失败时 agent-kit 仍应安装"
+grep -q '未能获取 pstack 副本' "$BASE/pstack-out.txt" || fail "没有说明未能获取副本"
+assert_symlink "$fail_home/.agents/skills/dev" "$repo_phys/skills/dev"
+[ ! -e "$fail_home/.agents/skills/how" ] || fail "下载失败时不应留下 pstack 链接"
+[ ! -d "$fail_home/.agent-kit/pstack/current" ] || fail "下载失败时不应留下半份副本"
+export AGENT_KIT_PSTACK_TARBALL="$BASE/pstack-fixture.tar.gz"
+ok "pstack 下载失败不破坏 agent-kit 安装"
+
+official_home="$BASE/pstack official"
+mkdir -p "$official_home/.claude/plugins"
+printf '%s\n' '{"enabledPlugins":{"pstack@cursor-plugins":true}}' > "$official_home/.claude/plugins/installed_plugins.json"
+capture_install "$official_home"
+[ "$STATUS" -eq 0 ] || fail "已有官方 pstack 时安装应成功"
+grep -q '已有官方 pstack，不再链接第二份' "$BASE/pstack-out.txt" || fail "没有说明跳过第二份"
+assert_symlink "$official_home/.agents/skills/dev" "$repo_phys/skills/dev"
+[ ! -e "$official_home/.agents/skills/how" ] || fail "官方 pstack 存在时不应再链接 how"
+[ -d "$official_home/.agent-kit/pstack/current" ] || fail "官方插件存在时仍应保留钉扎副本供对照"
+rm "$official_home/.claude/plugins/installed_plugins.json"
+capture_install "$official_home"
+[ "$STATUS" -eq 0 ] || fail "去掉官方插件后应能补上链接"
+assert_symlink "$official_home/.agents/skills/how" "$official_home/.agent-kit/pstack/wrappers/how"
+printf '%s\n' '{"enabledPlugins":{"pstack@cursor-plugins":true}}' > "$official_home/.claude/plugins/installed_plugins.json"
+capture_install "$official_home"
+[ "$STATUS" -eq 0 ] || fail "重新发现官方插件时安装应成功"
+[ ! -e "$official_home/.agents/skills/how" ] && [ ! -L "$official_home/.agents/skills/how" ] || fail "重新发现官方插件后应去掉重复链接"
+assert_symlink "$official_home/.agents/skills/dev" "$repo_phys/skills/dev"
+ok "已有官方 pstack 时不重复链接"
 
 bash "$ROOT/tests/test-auto-review.sh"
 
