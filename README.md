@@ -146,6 +146,13 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 `/dev-review` 是人工评审之前的 AI 预审，不替代人。审查者是没看过实现过程的新上下文，至少一个视角交给另一个模型；每条问题要有一次运行能证明，复现不了的删掉。结果分成必须改、建议改、不采纳，写进 `reviews/`，默认只走一轮。细节见 `skills/dev-review/SKILL.md`。
 
+审远端 MR 时分两种：MR 出现在某个交付目录的「开发进展」里，算自己的，对照那份 `DESIGN.md` 审；其余算别人的，先写一份设计还原（意图、改动清单、时序图、按业务主要路径走一遍），再评设计和代码，业务上下文来自你点名或本机约定里登记的业务 skill。例如：
+
+```text
+/dev-review 代码 https://code.byted.org/<仓库>/merge_requests/<编号>
+/dev-review 代码 https://code.byted.org/<仓库>/merge_requests/<编号> 结合 long-sequence-build
+```
+
 ### 交付目录
 
 一个需求一个目录，默认在多仓库总目录下：
