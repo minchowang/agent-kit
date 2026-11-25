@@ -114,7 +114,7 @@ readlink "$HOME/.claude/skills/work"
 - 前两行都指向 `<克隆>/shared/AGENTS.md`。
 - 后四行分别指向 `<克隆>/skills/dev` 和 `<克隆>/skills/work`。
 - 两个 skills 目录里还能看到 `dev-explore`、`dev-design`、`dev-plan`、`dev-build`、`dev-review`、`dev-verify`、`dev-options`、`dev-audit`、`dev-retro`、`dev-rca`、`dev-runbook`、`work-report`、`work-digest`、`work-research`、`work-watch`、`work-oncall`、`work-data`。
-- 再跑一次 `./scripts/install.sh`，这些已有链接应出现「跳过已存在」，退出码仍是 0。
+- 再跑一次 `./scripts/install.sh`，这些已有链接应出现「保持不变」，退出码仍是 0。
 
 任一链接缺失、指向别处，或第二次运行改写了用户原有文件，就不要报告安装成功。
 
