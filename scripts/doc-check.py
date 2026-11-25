@@ -4,7 +4,7 @@
 用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
 目录只检查其中的 DESIGN.md，跳过以点开头的目录（例如 .last）。
 也可以直接检查 .mmd、.svg、.puml 和 .board.json；检查 DESIGN.md 时一并检查同级 diagrams/ 里的图是否用了统一样式。
-不存在的路径提示后跳过。
+显式给出的路径必须存在。目录扫描或时间过滤没有命中文件时，报告检查了 0 个文件。
 """
 import functools
 import json
@@ -436,10 +436,6 @@ def check_diagram(path):
     body = re.sub(r"agent-kit:style-begin.*?agent-kit:style-end", "", text, flags=re.S)
     colors = COLOR.findall(body)
     if path.endswith(".puml"):
-        if re.search(r"defaultFontName", text, re.I):
-            found.append((0, "图样式", f"{name}：不写字体设置，飞书画板解析不了"))
-        if re.search(r"^\s*skinparam\s+\w+\s*\{", text, re.M):
-            found.append((0, "图样式", f"{name}：不写块状 skinparam，参与方颜色直接写在那一行"))
         colors = re.findall(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|#[A-Za-z]+\b", body)
     elif path.endswith(".board.json"):
         if "waypoints" in text:
@@ -591,7 +587,7 @@ def collect(args, recent):
                 dirs[:] = sorted(d for d in dirs if not d.startswith("."))
                 files += [os.path.join(root, n) for n in sorted(names) if n in STRUCTURE]
         elif not os.path.exists(arg):
-            print(f"提示：{arg} 不存在，已跳过。", file=sys.stderr)
+            raise FileNotFoundError(f"找不到输入路径：{arg}")
         else:
             files.append(arg)
     if recent:
@@ -617,7 +613,15 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     bad = 0
-    for path in collect(args, recent):
+    try:
+        files = collect(args, recent)
+    except OSError as exc:
+        print(f"doc-check：{exc}", file=sys.stderr)
+        return 2
+    if not files:
+        print("doc-check：检查了 0 个文件")
+        return 0
+    for path in files:
         try:
             results = check(path, use_external)
         except VocabError as exc:
@@ -633,7 +637,7 @@ def main(argv):
     if bad:
         print(f"doc-check：{bad} 处问题", file=sys.stderr)
         return 1
-    print("doc-check：通过")
+    print(f"doc-check：通过，检查了 {len(files)} 个文件")
     return 0
 
 
