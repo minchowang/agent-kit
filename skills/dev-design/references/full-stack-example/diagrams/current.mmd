@@ -1,0 +1,18 @@
+flowchart LR
+  A[cs-admin<br/>客服后台]:::entry
+  O[order-api<br/>整单退款]:::process
+  C[channel-gateway<br/>支付渠道]:::untouched
+  F[finance-etl<br/>日报只算支付]:::process
+  H[(Hive<br/>ads_net_revenue_di)]:::store
+
+  A -->|POST /internal/refunds/full| O
+  O -->|ChannelRefund| C
+  F -->|读 dws_pay_di 后写入| H
+
+  class O,F changed
+
+  classDef entry fill:#ece9f7,stroke:#7c6bc4
+  classDef process fill:#e3f1ef,stroke:#3f8f85
+  classDef store fill:#efeeea,stroke:#8a8880
+  classDef changed stroke:#c08a1e,stroke-width:2.5px
+  classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c

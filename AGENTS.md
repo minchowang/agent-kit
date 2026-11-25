@@ -18,6 +18,20 @@
 
 不要新增名为 `plan` 或 `verify` 的 skill。Claude Code 里同名 skill 会顶替内置命令：`/plan` 是计划模式，`/verify` 是构建并运行应用。三套方案用 dev-options，拆解用 dev-plan，对照验收标准取证用 dev-verify。
 
+## 加一条新规则时
+
+骨架是多仓库联合开发的全流程：共享规则管干活纪律，dev 各命令管摸底、方案、评审、拆解、开发、联调，模板和 doc-check 管文档。新规则按它管的事放进骨架里的那一处，不另起一份并列的规则文件。
+
+| 规则管什么 | 放哪里 |
+| --- | --- |
+| 每次干活都要遵守，例如停点、证据、中文写法 | `shared/AGENTS.md`，它每次都加载，只放短句 |
+| 某一步怎么做，例如方案怎么写、评审看什么 | 对应的 `skills/dev-*/SKILL.md` 或它的 `references/` |
+| 文档的结构和格式 | `templates/`，能机械检查的加进 `scripts/doc-check.py` |
+| 公司内部的平台、仓库位置和命令 | 用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库 |
+| 外部的好做法 | 改写进上面对应的那一处，就地写出处，需要对照上游的登记进 `UPSTREAM.md` |
+
+先问这条规则能不能不靠文字：能用结构消除就改结构，能让错误写不出来就用类型或 lint，能用测试检验就写测试，都不行才写成文字。写成文字的，配一个违反它的例子。加完跑 `./tests/test-install.sh`。
+
 ## 改安装脚本时
 
 - 默认只检查冲突，不覆盖已有的 `AGENTS.md`、`CLAUDE.md` 或同名 skill。
@@ -33,6 +47,7 @@
 
 ## 改模板和检查时
 
-- 改 `SURVEY.md`、`DESIGN.md`、`delivery.md` 的章节名或顺序，同步 `scripts/doc-check.py` 的 `STRUCTURE`、`skills/dev-design/references/sections.md`、`templates/README.md` 和 `tests/fixtures/doc-check/`。
+- 改 `DESIGN.md` 的章节名或顺序，同步 `scripts/doc-check.py` 的 `STRUCTURE`、`skills/dev-design/references/sections.md`、`templates/README.md` 和 `tests/fixtures/doc-check/`。
 - 改 `templates/diagrams/` 的颜色，同步 `templates/DIAGRAMS.md` 里的 `classDef`。
+- doc-check 的内置术语和禁用词在 `scripts/vocab/` 的 `accept.txt`、`reject.txt`，每行一个正则。加术语改词表，不改脚本里的规则。
 - `./tests/test-install.sh` 同时覆盖安装、skill 引用和 doc-check。

@@ -238,7 +238,7 @@ for item in dev-explore dev-design dev-plan dev-build dev-review dev-verify; do
   grep -q "$item" "$ROOT/skills/dev/SKILL.md" || fail "dev 没有列出 $item"
 done
 grep -q 'agent-kit.local.md' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有写本机约定文件"
-for item in SURVEY.md DESIGN.md PLAN.md cross-repo-contract.md workspace-AGENTS.md REVIEW.md self-verify.md index.md delivery.md data-checks.sql data-diff.sql REPORT.md DIGEST.md RESEARCH.md DIAGRAMS.md; do
+for item in DESIGN.md workspace-AGENTS.md REVIEW.md self-verify.md index.md data-checks.sql data-diff.sql REPORT.md DIGEST.md RESEARCH.md DIAGRAMS.md; do
   [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
 done
 grep -q '业务层' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有业务层"
@@ -257,16 +257,37 @@ python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/skills/dev-design/refe
 if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
   fail "doc-check 应拦住结构和清单不一致的技术方案"
 fi
-for item in 模板外章节 缺少章节 章节顺序 缺概述 进展 用例缺示例 用例缺使用示例 文字过长 验收不完整 图与清单不一致 图片不存在 图样式; do
+for item in 模板外章节 章节顺序 缺概述 进展 仓库缺示例 文字过长 验收不完整 图与清单不一致 图片不存在 图样式; do
   grep -q "\[$item\]" "$BASE/doc-check-design.out" || fail "doc-check 没有发现：$item"
 done
 bare_dir="$BASE/design no diagrams"
 mkdir -p "$bare_dir"
 grep -v '^!\[' "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" > "$bare_dir/DESIGN.md"
 python3 "$ROOT/scripts/doc-check.py" --no-external "$bare_dir" > "$BASE/doc-check-bare.out" 2>&1 && fail "doc-check 应拦住没有图的技术方案"
-for item in 缺架构图 用例缺图; do
+for item in 方案缺图 场景缺图; do
   grep -q "\[$item\]" "$BASE/doc-check-bare.out" || fail "doc-check 没有发现：$item"
 done
+printf '# 编号\n\n| 切片 | 内容 |\n| --- | --- |\n| S1 主路径 | 下单 |\n| S2 页面 | 展示 |\n| S4 兼容 | 旧数据 |\n\n任务 T01 已合入。\n\nT12 待评审。\n' > "$BASE/ids.md"
+python3 "$ROOT/scripts/doc-check.py" --no-external "$BASE/ids.md" > "$BASE/ids.out" 2>&1 && fail "doc-check 应拦住切片和任务编号"
+[ "$(grep -c '\[编号标签\]' "$BASE/ids.out")" -ge 5 ] || fail "doc-check 没有拦全 S1、S2、S4、T01、T12"
+printf '# 术语\n\n指标 P99 和 P0 告警，S3 存储，C4 容器层，L1 缓存，UTF-8 和 UTF-16，SHA-256，2026 年 Q3 的 D1 留存，版本 `v2`。\n\n- R1：超时重试。\n\n需求 AC-1 和 AC-2 都要覆盖。\n' > "$BASE/terms.md"
+python3 "$ROOT/scripts/doc-check.py" --no-external "$BASE/terms.md" > "$BASE/terms.out" 2>&1 || true
+for item in R1 AC-1 AC-2; do
+  grep -q "\[编号标签\] $item" "$BASE/terms.out" || fail "doc-check 没有拦住编号 $item"
+done
+for item in P99 P0 S3 C4 L1 UTF-8 SHA-256 Q3 D1; do
+  grep -q "\[编号标签\] $item" "$BASE/terms.out" && fail "doc-check 把业务术语 $item 当成了编号"
+done
+vocab_dir="$BASE/vocab project"
+mkdir -p "$vocab_dir/.doc-check" "$vocab_dir/docs"
+printf 'R\\d\n' > "$vocab_dir/.doc-check/accept.txt"
+printf '赋能\n' > "$vocab_dir/.doc-check/reject.txt"
+printf '# 地域\n\n部署在 R1 和 R2 两个地域，这次要赋能业务。\n\n<!-- doc-check-disable 编号标签 -->\n\n| 旧编号 | 含义 |\n| --- | --- |\n| AC-1 | 历史验收 |\n| AC-2 | 历史验收 |\n\n<!-- doc-check-enable -->\n\n需求 B1 和 B2。\n' > "$vocab_dir/docs/a.md"
+python3 "$ROOT/scripts/doc-check.py" --no-external "$vocab_dir/docs/a.md" > "$BASE/vocab.out" 2>&1 || true
+grep -q '\[禁用词\] 赋能' "$BASE/vocab.out" || fail "项目 reject.txt 没有生效"
+grep -q '\[编号标签\] R1' "$BASE/vocab.out" && fail "项目 accept.txt 没有生效"
+grep -q '\[编号标签\] AC-1' "$BASE/vocab.out" && fail "doc-check-disable 没有生效"
+grep -q '\[编号标签\] B2' "$BASE/vocab.out" || fail "doc-check-enable 之后应恢复检查"
 grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
 last_dir="$BASE/doc-check last"
 mkdir -p "$last_dir/.last"

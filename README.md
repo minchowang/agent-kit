@@ -115,13 +115,13 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 | 命令 | 动作 | 做什么 | 产物 | 停在 |
 | --- | --- | --- | --- | --- |
-| `/dev` | 交付、接着做、进度 | 一次做完，或从 `progress.md` 恢复 | 全部 | 首次人工验收前 |
-| `/dev-explore` | 摸底 explore | 只读查清真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只联调 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
-| `/dev-design` | 方案 design | 先交大纲；架构图交代全貌，每个用例配时序图和使用示例，每步给接口调用示例，文字只做简要说明，不同情况分别给出；发飞书时图写成画板 | `DESIGN.md`、`diagrams/`、`contracts/` | 建议评审方案 |
+| `/dev` | 交付、接着做、进度 | 一次做完，或从 `DESIGN.md` 的「开发进展」恢复 | 全部 | 首次人工验收前 |
+| `/dev-explore` | 摸底 explore | 只读查清真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只联调 | `DESIGN.md` 的背景和目标，更新 `index.md` | 建议范围、验收样例、集中问题 |
+| `/dev-design` | 方案 design | 先交大纲；总览图交代全貌，每个场景配时序图、使用示例和分支与异常，再按调用顺序一个仓库一节讲改动，每节给接口示例和关键代码；发飞书时图写成画板 | `DESIGN.md` 的方案各节和 `diagrams/` | 建议评审方案 |
 | `/dev-review` | 评审 review | 多 agent 交叉预审方案或代码，至少一个视角交给另一个模型，逐条核实后分级；也审远端 MR、处理评审意见 | `reviews/`，代码评审包括仓库层和跨仓库收口 | 必须改的退回；方案评审后等你定案 |
-| `/dev-plan` | 拆解 plan | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | `PLAN.md`、`progress.md` | 等你确认拆解 |
+| `/dev-plan` | 拆解 plan | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | `DESIGN.md` 的上线与兼容和开发进展 | 等你确认拆解 |
 | `/dev-build` | 开发 build | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 各仓库的提交 | 待评审 |
-| `/dev-verify` | 联调 verify | 逐条取证，在测试环境跑真实链路，记录实际生效的版本和配置 | `delivery.md` 的业务层、证据和结论 | 通过、partial 或 blocked |
+| `/dev-verify` | 联调 verify | 逐条取证，在测试环境跑真实链路，记录实际生效的版本和配置 | `DESIGN.md` 的联调进展 | 通过、partial 或 blocked |
 
 其他命令：
 
@@ -154,20 +154,15 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 <总目录>/
 ├── index.md                    跨需求复用的短索引：仓库、对外契约、依赖
 └── deliveries/<slug>/
-    ├── SURVEY.md               摸底
-    ├── DESIGN.md               技术方案
+    ├── DESIGN.md               技术方案：正文是当前最新方案，文末记开发进展、联调进展和 Todo
     ├── diagrams/               方案里的图
-    ├── contracts/<接口>.md     接口约定
-    ├── PLAN.md                 切片、任务、合入顺序
     ├── reviews/                方案评审和代码评审的结果
-    ├── delivery.md             三层审查、证据、失败与修复、结论
-    ├── .last/                  上一次交给你的文档副本，用来比对改动
-    └── progress.md             阶段状态、进度、各仓库版本、下一步
+    └── .last/                  上一次交给你的文档副本，用来比对改动
 ```
 
-阶段状态记在 `progress.md`，交付文档里不写状态和过程。换会话后说「接着做 <slug>」，`dev` 会读 `progress.md`，从记下的下一步接着做，并沿用已有的方案、分支和 worktree。
+方案正文永远是最新版，改了就不留旧写法；阶段、任务、联调结果和待办都写在 `DESIGN.md` 文末的「开发进展」「联调进展」「Todo」，跟着开发随时更新。换会话后说「接着做 <slug>」，`dev` 会读「开发进展」，从记下的下一步接着做，并沿用已有的方案、分支和 worktree。
 
-模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小修复只写 PR 描述，单仓库的方案可以直接写进仓库的 `docs/`，跨仓库或多切片才建交付目录，见 `skills/dev/SKILL.md` 的「交付目录」。接口字段以提供方仓库里的 IDL、proto 或建表语句为准，`contracts/` 只放还没落地的约定。
+模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小修复只写 PR 描述，单仓库的方案可以直接写进仓库的 `docs/`，跨仓库或多切片才建交付目录，见 `skills/dev/SKILL.md` 的「交付目录」。接口字段以提供方仓库里的 IDL、proto 或建表语句为准，方案里只在提供方仓库那一节写一次并链到定义，还没落地的在那一节补字段表。
 
 ### 本机约定
 
@@ -197,11 +192,13 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 ### 文档写法和检查
 
-`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 按 `templates/WRITING.md` 写，交付前跑检查，非零退出就改到通过。它查写法、章节结构、图和接口表是否一致、图的样式；装了 autocorrect 和 mmdc 时还查中英文排版和 Mermaid 语法。
+`DESIGN.md` 按 `templates/WRITING.md` 写，交付前跑检查，非零退出就改到通过。它查写法、章节结构、时序图和各仓库改动的接口是否一致、图的样式；装了 autocorrect 和 mmdc 时还查中英文排版和 Mermaid 语法。
 
 ```bash
 python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
 ```
+
+编号和术语的区分参考 Vale 的词表和 textlint 的注释开关：同一前缀出现多个序号、出现在表格首列或列表开头、或者补了前导零的字母加数字算编号，会被拦下；P99、S3、UTF-8 这类术语写在 `scripts/vocab/accept.txt`。项目自己的术语和禁用词放在项目里的 `.doc-check/accept.txt`、`.doc-check/reject.txt`，每行一个正则，doc-check 从文档所在目录往上找最近的一份。确需保留编号的一段，用 `<!-- doc-check-disable 编号标签 -->` 和 `<!-- doc-check-enable -->` 包起来。
 
 ```bash
 python3 scripts/render-diagram.py deliveries/<slug>/diagrams
@@ -213,7 +210,7 @@ python3 scripts/render-diagram.py deliveries/<slug>/diagrams
 - 方案的「数据口径与不变量」只在碰到数据时写：时间口径、迟到、重放和补数、幂等、上下游兼容各有触发条件；不变量落成单测断言或 `templates/data-checks.sql` 的校验，联调时 `bad_rows` 都要为 0。
 - 行为不变的改动用同一组输入比对新旧输出，数据任务用 `templates/data-diff.sql`。
 
-结论写在 `delivery.md`，分业务层、仓库层和跨仓库收口三层。每条验收只有通过、失败、未验证三种结果，通过必须附命令和实际输出；关键链路没跑通只能是 partial 或 blocked。
+联调结论写在 `DESIGN.md` 的「联调进展」，仓库层和跨仓库收口来自 `reviews/`。每条验收只有通过、失败、未验证三种结果，通过必须附命令和实际输出；关键链路没跑通只能是 partial 或 blocked。
 
 ## 日常工作：work
 
@@ -244,7 +241,7 @@ agent-kit
 | `/work-oncall` | 答疑 oncall | 群里提问和工单：分类、查答案、写回复草稿，缺陷转 dev-rca，重复问题沉淀成 FAQ |
 | `/work-data` | 取数 data | 先确认口径再只读取数，分析指标变化，结论附口径、SQL 和数据时间 |
 
-两边的衔接：整理群消息时发现缺陷，转 dev-rca；写周报时 dev 的进度直接读交付目录的 `progress.md`。work 发消息、建协作文档、建任务或定时任务之前，都先给你看完整内容，你同意这一次才执行。汇报格式、数据来源和默认发布位置写在本机约定里。
+两边的衔接：整理群消息时发现缺陷，转 dev-rca；写周报时 dev 的进度直接读交付目录里 `DESIGN.md` 的「开发进展」和「联调进展」。work 发消息、建协作文档、建任务或定时任务之前，都先给你看完整内容，你同意这一次才执行。汇报格式、数据来源和默认发布位置写在本机约定里。
 
 ## 示例：一个通用的跨仓库需求
 
@@ -262,7 +259,7 @@ agent-kit
    /dev-explore 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库。
    ```
 
-   它只读，写出 `deliveries/eta-on-checkout/SURVEY.md`：
+   它只读，建出 `deliveries/eta-on-checkout/DESIGN.md`，只写背景、目标和待决策：
    - 现状：`web` → `order-api` → `delivery-service`；订单创建后 `order-api` 往订单消息里写一份快照，`analytics` 消费。
    - 角色：`contracts`、`delivery-service`、`order-api`、`web` 要改；`analytics` 只参与联调，要确认它遇到新字段不报错。
    - 问题：「配送服务超时时，页面显示什么？」建议默认：不显示这一行，下单不受影响。
@@ -276,11 +273,11 @@ agent-kit
    ```
 
    `DESIGN.md` 的写法：
-   - 方案概览一张图交代五个仓库，时序图上每条消息是一次接口调用：`POST /orders`【改】、`GetUser`【复用】、`QueryEta`【增】、`order_created`【改】。
-   - 用例「下单时显示送达时间」跟着订单 o1 从 `web` 走到 `analytics`，每一步写仓库做什么、伪代码，以及 `POST /orders` 和 `QueryEta` 的请求、响应示例。
-   - 用例末尾的「不同情况」分别给出正常、配送服务超时、旧前端收到新字段时的请求和响应。
+   - 总览一张架构图交代五个仓库。
+   - 「关键场景」下的「用户下单时看到送达时间」配一张时序图，每条消息是一次接口调用：`POST /orders`【改】、`GetUser`【复用】、`QueryEta`【增】、`order_created`【改】；再给一条 curl 使用示例，「分支与异常」写配送服务超时、旧前端收到新字段。
+   - 各仓库改动按调用顺序排：`delivery-service`（`QueryEta` 的 grpcurl 和响应）、`order-api`（`POST /orders` 的 curl 和超时判断的关键代码）、`web`、`analytics`，跟着订单 o1 一节接一节。
    - 「数据口径与不变量」只写「上下游兼容」一行：订单消息加了可选字段，`analytics` 按字段名解析，遇到新字段不报错；其余几行不碰，不写。
-   - 兼容与上线写依次部署 `delivery-service`、`order-api`、`web`，最后打开 `show_eta`；出问题时关掉开关。联调写明用哪个测试泳道、`show_eta` 在那里怎么打开。
+   - 上线与兼容写依次部署 `delivery-service`、`order-api`、`web`，最后打开 `show_eta`；出问题时关掉开关。联调写明用哪个测试泳道、`show_eta` 在那里怎么打开。
 
 3. 看过方案后：
 
@@ -288,14 +285,14 @@ agent-kit
    定案。/dev-plan
    ```
 
-   `PLAN.md` 拆成三个切片：S1 测试环境下单接口返回送达时间（T01 `contracts`、T02 `delivery-service`、T03 `order-api`）；S2 下单页展示和开关（T04 `web`）；S3 超时和旧数据兼容。
+   「上线与兼容」拆成三个切片，用名字称呼、不编号：「下单返回送达时间」（`contracts`、`delivery-service`、`order-api`）、「页面展示和开关」（`web`）、「超时和旧数据兼容」。每个仓库的任务写进「开发进展」。
 
 4. 一个切片一个切片地做：
 
    ```text
-   /dev-build S1
+   /dev-build 下单返回送达时间
    /dev-review 代码
-   /dev-verify S1
+   /dev-verify 下单返回送达时间
    ```
 
    `dev-review` 会发现订单消息多了字段，按 `index.md` 找到下游 `analytics`，在它的代码里查实际的解析方式，写进下游影响报告。`dev-verify` 在测试环境下单，记下各服务实际部署的版本和 `show_eta` 的取值，按「正常下单」那条验收对照返回，并确认 `analytics` 正常消费新消息。
@@ -314,13 +311,13 @@ agent-kit
 /dev 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库，跑通给我看。
 ```
 
-它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定，理由记在 `PLAN.md` 的决策日志里，然后按上面的顺序推进，同样写出这些文件，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
+它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定，理由值得留的写进「备选方案」，然后按上面的顺序推进，写出同一份 `DESIGN.md`，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
 
 ## 单仓库的复杂任务
 
 不跨仓库时也能用同一套阶段，只是文件更少：
 
-1. 验收还看不清或改动需要评审时，用 `/dev-design` 写方案：用例的步骤写成「模块：做什么」，可以不画概览图，「各仓库改动」写成「改动」。已经能观察的完成标准不必再写一份。
+1. 验收还看不清或改动需要评审时，用 `/dev-design` 写方案：总览画模块图，场景的时序图里参与方是模块，各仓库改动换成一个模块一节，标题写包路径。已经能观察的完成标准不必再写一份。
 2. 能写成测试的验收，`/dev-build` 先写会失败的测试，看到它按预期失败，再写刚好让它通过的实现。
 3. 只有做法之间真有取舍时才用 `/dev-options`。`/plan` 是工具自带的计划模式。
 4. 改动大时按业务切片拆。大约 1500 行只是提醒，不是硬阈值。
@@ -410,7 +407,7 @@ codex --add-dir ../web --add-dir ../contracts
 
 写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 dev-build、dev-verify 和 dev-review：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
 
-cursor/plugins 的 pstack 里有几条做法也改写进来了：五级证据、评审问题要跑出来、找出改动安全依赖的那个事实、不划算的测试不硬写、自验证的启动到清理。本仓库不链接也不下载 pstack，来源、提交和对应位置记在 `UPSTREAM.md`，要对照上游时手动跑 `python3 scripts/upstream-diff.py`。
+cursor/plugins 的 pstack 是吸收得最多的来源：根因和证伪前提、五级证据、评审问题要跑出来、测试按行为写、重跑收敛、按可检查的单元排顺序、自验证的启动到清理等，按骨架分到了共享规则和 dev 各步骤。本仓库不链接也不下载 pstack，来源、提交、每个文件的 blob 和对应位置记在 `UPSTREAM.md`，要对照上游时手动跑 `python3 scripts/upstream-diff.py`。以后加自己的规则或吸收别的来源，按 `AGENTS.md` 的「加一条新规则时」放进骨架里对应的那一处。
 
 推荐的外部 skill、为什么不要全局启用 superpowers，以及引入前要看的 hook 和遥测，写在 `extras.md`。本仓库没有会自动安装第三方内容的脚本。
 
@@ -489,7 +486,7 @@ skills/work-research/SKILL.md     调研
 skills/work-watch/SKILL.md        巡检和每日简报
 skills/work-oncall/SKILL.md       答疑和工单
 skills/work-data/SKILL.md         取数和指标分析
-templates/                        摸底、方案、计划、交付、复盘、排障、手册、汇报、整理、调研、写作与画图规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
+templates/                        技术方案、进度、复盘、排障、手册、汇报、整理、调研、写作与画图规范、短索引、审查、自检、数据校验和对数 SQL
 templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样式表和骨架
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
@@ -501,6 +498,7 @@ scripts/doc-check.py              交付文档检查
 scripts/change-check.py           不兼容变更和参数变化检查
 scripts/render-diagram.py         按统一样式出图
 scripts/upstream-diff.py          只读对照上游，打印差异报告
+scripts/vocab/                    doc-check 的内置术语表和禁用词表
 tests/test-install.sh
 ```
 

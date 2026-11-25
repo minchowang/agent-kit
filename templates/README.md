@@ -4,8 +4,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `SURVEY.md` | dev-explore 写的摸底：现状、仓库角色、依赖、建议范围和验收样例 |
-| `DESIGN.md` | dev-design 写的技术方案：标题下的概述，背景、目标、方案概览，按用例讲的正文（每个用例有时序图和使用示例，每步有接口调用示例，末尾有不同情况），各仓库改动、接口、碰到数据时的数据口径与不变量、兼容与上线（含联调）、待决策、风险 |
+| `DESIGN.md` | 一个需求一份的技术方案，正文永远是当前最新的方案：背景、目标、方案设计（总览图、场景的时序图和使用示例、按调用顺序的仓库各节（接口写在提供方那一节）、数据口径与不变量、上线与兼容、备选方案）、待决策、风险；文末开发进展、联调进展和 Todo 随开发更新 |
 | `POSTMORTEM.md` | dev-retro 写的事故复盘 |
 | `RCA.md` | dev-rca 写的排障报告 |
 | `RUNBOOK.md` | dev-runbook 写的运维手册 |
@@ -15,9 +14,7 @@
 | `WRITING.md` | 所有交付文档共用的写法，各 skill 开工前读，不复制到项目 |
 | `DIAGRAMS.md` | 画图时选格式和画法，不复制到项目 |
 | `diagrams/` | 统一的图样式：Mermaid 主题、SVG 样式表和骨架，由 `scripts/render-diagram.py` 使用；`whiteboard.json` 是飞书画板 DSL 按角色取的颜色 |
-| `PLAN.md` | dev-plan 写的切片、任务、合入顺序和决策 |
 | `DoD.md` | 从验收标准抄出的清单 |
-| `progress.md` | 给下一次会话的进度 |
 | `features.json` | 长任务的功能列表，做完并验证后才把 `passes` 改成 true |
 | `AGENTS.md` | 项目级说明骨架 |
 | `module-AGENTS.md` | 子目录示例，放进去时改名为 `AGENTS.md` |
@@ -26,8 +23,6 @@
 | `REVIEW.md` | 项目审查标准 |
 | `self-verify.md` | 后端、浏览器、模拟器自检 |
 | `index.md` | 放在多仓库总目录的短索引：仓库、对外契约、依赖，带适用版本和过期条件 |
-| `delivery.md` | 一次交付的三层审查、证据、失败与修复和结论 |
-| `cross-repo-contract.md` | 跨仓库接口约定 |
 | `data-checks.sql` | 把不变量落成按分区跑的数据校验：主键唯一、行数对账、取值范围、加总对账、关联不膨胀、日环比 |
 | `data-diff.sql` | 新旧两版输出对数：行数、两个方向的主键差集、整行指纹 |
 | `workspace-AGENTS.md` | 多仓库总目录的协作说明，放进去时改名为 `AGENTS.md` |
