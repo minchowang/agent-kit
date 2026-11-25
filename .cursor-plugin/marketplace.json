@@ -1,0 +1,16 @@
+{
+  "name": "agent-kit",
+  "owner": {
+    "name": "minchowang"
+  },
+  "metadata": {
+    "description": "Shared rules and skills. Install with scripts/install.sh."
+  },
+  "plugins": [
+    {
+      "name": "agent-kit",
+      "source": ".",
+      "description": "Shared rules and skills. Install with scripts/install.sh."
+    }
+  ]
+}

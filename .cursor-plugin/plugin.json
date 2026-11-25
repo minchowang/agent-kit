@@ -1,0 +1,10 @@
+{
+  "name": "agent-kit",
+  "description": "Shared rules and skills for Codex, Claude Code, and Cursor. The supported install is scripts/install.sh.",
+  "author": {
+    "name": "minchowang"
+  },
+  "homepage": "https://github.com/minchowang/agent-kit",
+  "repository": "https://github.com/minchowang/agent-kit",
+  "keywords": ["skills", "agents"]
+}

@@ -1,10 +1,18 @@
 # agent-kit
 
+让 agent 安装时，把这句话交给它：按 <https://github.com/minchowang/agent-kit/blob/main/INSTALL.md> 安装 agent-kit。
+
+- Claude Code：`/plugin marketplace add minchowang/agent-kit`，再按 INSTALL.md 运行 `scripts/install.sh`。
+- Codex：`$skill-installer` 只装一个 skill。整套按 INSTALL.md 运行 `scripts/install.sh`。
+- Cursor：在 Customize 里用 From GitHub Repository 添加本仓库。终端里没有官方安装命令，按 INSTALL.md 运行 `scripts/install.sh`。
+
 先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `dev` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、方案评审、拆解、开发、代码评审、联调七步一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
 ## 安装和更新
+
+agent 不要自己发明步骤。按仓库根目录的 `INSTALL.md` 判断工具、克隆到会保留的目录，再运行安装脚本。已有文件不覆盖。
 
 ```bash
 git clone https://github.com/minchowang/agent-kit.git
@@ -539,6 +547,8 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 
 ```text
 AGENTS.md                         维护本仓库，不安装
+INSTALL.md                        给 agent 的安装说明
+llms.txt                          指向 INSTALL.md 的入口
 CLAUDE.md                         导入上面的维护说明
 shared/AGENTS.md                  用户全局规则
 skills/dev/SKILL.md               总入口：一次做完、路由动作、恢复进度
@@ -566,6 +576,10 @@ templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样�
 templates/auto-review/            定时评审模板。复制到业务仓库后才运行
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
+.claude-plugin/marketplace.json  Claude Code 用来登记这个仓库
+.cursor-plugin/marketplace.json   Cursor 从 GitHub 导入时要有的清单
+.agents/plugins/marketplace.json  Codex 用来登记这个仓库
+plugin.json                       插件根清单。整套安装仍走 scripts/install.sh
 scripts/install.sh
 scripts/uninstall.sh
 scripts/doc-check.py              交付文档检查

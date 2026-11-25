@@ -1,0 +1,15 @@
+{
+  "name": "agent-kit",
+  "description": "Shared rules and skills. Install with scripts/install.sh at the repository root.",
+  "owner": {
+    "name": "minchowang",
+    "url": "https://github.com/minchowang/agent-kit"
+  },
+  "plugins": [
+    {
+      "name": "agent-kit",
+      "source": "./",
+      "description": "Shared rules and skills. Install with scripts/install.sh."
+    }
+  ]
+}

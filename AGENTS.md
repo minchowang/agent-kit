@@ -5,6 +5,7 @@
 ## 分层
 
 - 根目录 `AGENTS.md` 和 `CLAUDE.md`：维护这个仓库时给 Codex 和 Claude Code 看。
+- `INSTALL.md`：给 agent 的安装说明。它不改 `scripts/install.sh` 的行为。
 - `shared/AGENTS.md`：用户全局规则。开头是执行纪律，后面的根因、问题定义和多阶影响按需使用。
 - `skills/`：两个会自动触发的总入口，其余命令只能手动调用。
   - dev 管改代码和数据的研发交付：dev-explore、dev-design、dev-plan、dev-build、dev-review、dev-verify、dev-options、dev-audit、dev-retro、dev-rca、dev-runbook。

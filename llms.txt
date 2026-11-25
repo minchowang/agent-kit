@@ -1,0 +1,10 @@
+# agent-kit
+
+> 给 Codex、Claude Code 和 Cursor 共用的规则与 skills。agent 按 INSTALL.md 安装，不覆盖已有用户文件。
+
+不要安装 pstack。不要复制评审 workflow。不要给安装脚本加上覆盖参数，除非用户明确要求。
+
+## Docs
+
+- [安装说明](https://github.com/minchowang/agent-kit/blob/main/INSTALL.md): 判断工具、拉取、安装、自检、升级和卸载
+- [用法](https://github.com/minchowang/agent-kit/blob/main/README.md): 给人看的命令和目录

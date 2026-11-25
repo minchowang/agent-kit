@@ -1,0 +1,22 @@
+{
+  "name": "agent-kit",
+  "description": "Shared rules and skills for Codex, Claude Code, and Cursor. The supported install is scripts/install.sh.",
+  "author": {
+    "name": "minchowang",
+    "url": "https://github.com/minchowang"
+  },
+  "homepage": "https://github.com/minchowang/agent-kit",
+  "repository": "https://github.com/minchowang/agent-kit",
+  "keywords": ["skills", "agents"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "agent-kit",
+        "shortDescription": "Shared rules and skills. Install with scripts/install.sh.",
+        "developerName": "minchowang",
+        "category": "Developer Tools",
+        "websiteURL": "https://github.com/minchowang/agent-kit"
+      }
+    }
+  }
+}

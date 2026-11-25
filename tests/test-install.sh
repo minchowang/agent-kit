@@ -335,6 +335,29 @@ done
 grep -F -q 'Bash(gh pr merge *)' "$ROOT/templates/hooks/claude/settings.example.json" || fail "Claude 示例没有拒绝合并"
 grep -q 'gh", "pr", "merge"' "$ROOT/templates/hooks/codex/rules/default.rules" || fail "Codex 示例没有拒绝合并"
 grep -q '本脚本不安装它' "$ROOT/scripts/install.sh" || fail "安装脚本没有说明不安装 pstack"
+grep -q 'INSTALL.md' "$ROOT/README.md" || fail "README 没有指向安装说明"
+grep -q '/plugin marketplace add minchowang/agent-kit' "$ROOT/README.md" || fail "README 没有写 Claude 的市场命令"
+grep -q 'From GitHub Repository' "$ROOT/README.md" || fail "README 没有写 Cursor 的 GitHub 导入"
+grep -q 'skill-installer' "$ROOT/INSTALL.md" || fail "安装说明没有写 Codex 的单 skill 安装器"
+grep -q '不要加 `--backup-and-link`' "$ROOT/INSTALL.md" || fail "安装说明没有禁止默认覆盖"
+grep -q '本脚本不安装它' "$ROOT/INSTALL.md" || fail "安装说明没有要求核对不安装 pstack"
+python3 - "$ROOT" <<'PY' || fail "官方清单不完整"
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+claude = json.loads((root / ".claude-plugin/marketplace.json").read_text())
+cursor = json.loads((root / ".cursor-plugin/marketplace.json").read_text())
+codex = json.loads((root / ".agents/plugins/marketplace.json").read_text())
+plugin = json.loads((root / "plugin.json").read_text())
+assert claude["name"] == "agent-kit" and claude["plugins"][0]["source"] == "./"
+assert claude["plugins"][0]["name"] == "agent-kit"
+assert json.loads((root / ".claude-plugin/plugin.json").read_text())["name"] == "agent-kit"
+assert cursor["plugins"][0]["source"] == "." and cursor["plugins"][0]["name"] == "agent-kit"
+assert json.loads((root / ".cursor-plugin/plugin.json").read_text())["name"] == "agent-kit"
+assert codex["plugins"][0]["source"]["path"] == "./"
+assert plugin["name"] == "agent-kit"
+print("官方清单可读")
+PY
 python3 "$ROOT/scripts/pstack-check.py" --offline || fail "pstack 钉扎检查未通过"
 neg="$BASE/pstack-drift"
 mkdir -p "$neg/skills/dev/references"
