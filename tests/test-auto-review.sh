@@ -22,7 +22,7 @@ select_scope() {
   )
 }
 
-python3 -m py_compile "$AUTO/select-scope.py" "$AUTO/dedupe-report.py" "$AUTO/extract-report.py"
+python3 -m py_compile "$AUTO/select-scope.py" "$AUTO/prepare-business.py" "$AUTO/dedupe-report.py" "$AUTO/extract-report.py"
 for item in README.md prompt.md cursor-automation-prompt.md; do
   python3 "$ROOT/scripts/doc-check.py" --no-external "$AUTO/$item" || fail "doc-check 未通过：$item"
 done
@@ -53,6 +53,20 @@ grep -q '本脚本不复制 workflow' "$ROOT/scripts/install.sh" || fail "安装
 grep -q '定时自动评审' "$ROOT/README.md" || fail "README 没有定时评审"
 grep -q '未做跨模型审查' "$AUTO/prompt.md" || fail "提示词没有写明单模型"
 grep -q 'Open pull request' "$AUTO/cursor-automation-prompt.md" || fail "Cursor 提示词没有要求关掉开 PR 工具"
+grep -q '未加载业务 skill，未做端到端判断' "$AUTO/prompt.md" || fail "提示词没有写未加载业务 skill"
+for workflow in "$AUTO/workflows/"*.yml; do
+  grep -q 'workflow_dispatch:' "$workflow" || fail "workflow 没有手动触发：$workflow"
+  grep -q 'repository_dispatch:' "$workflow" || fail "workflow 没有外部入口：$workflow"
+  grep -q 'types: \[auto-review\]' "$workflow" || fail "外部入口的事件名不对：$workflow"
+  grep -q 'AUTO_REVIEW_READ_TOKEN' "$workflow" || fail "workflow 没有只读令牌占位：$workflow"
+  grep -q 'prepare-business.py' "$workflow" || fail "workflow 没有准备业务上下文：$workflow"
+  if grep -E -q 'schedule:|cron:' "$workflow"; then
+    fail "workflow 仍有内置定时：$workflow"
+  fi
+done
+if grep -R -n '60 天' "$AUTO"; then
+  fail "模板仍写着长期无活动会停掉 schedule"
+fi
 
 repo="$BASE/repo"
 mkdir -p "$repo/src" "$repo/other"
@@ -184,6 +198,107 @@ python3 "$AUTO/dedupe-report.py" \
 if grep -q 'ghp_' "$BASE/leak-body.md"; then
   fail "评论正文含有密钥样式"
 fi
+
+phrase='未加载业务 skill，未做端到端判断'
+printf '# scope\n' > "$BASE/biz-scope.md"
+(
+  cd "$repo"
+  AUTO_REVIEW_READ_TOKEN='ghp_should_not_leak' \
+    python3 "$AUTO/prepare-business.py" "$AUTO/config.example.yml" "$BASE/biz-scope.md" "$BASE/biz-related"
+)
+grep -q "$phrase" "$BASE/biz-scope.md" || fail "未配置业务 skill 时没有写明未做端到端判断"
+if grep -q 'ghp_should_not_leak' "$BASE/biz-scope.md"; then
+  fail "范围文件写出了令牌"
+fi
+if [ -d "$BASE/biz-related" ]; then
+  fail "未配置业务 skill 时不应检出相关仓库"
+fi
+
+mkdir -p "$repo/skills/billing"
+printf '# billing\n' > "$repo/skills/billing/SKILL.md"
+cat > "$repo/biz.yml" <<'EOF'
+enabled: true
+skills:
+  - skills/billing/SKILL.md
+related_repos:
+EOF
+printf '# scope\n' > "$BASE/biz-hit.md"
+(
+  cd "$repo"
+  python3 "$AUTO/prepare-business.py" "$repo/biz.yml" "$BASE/biz-hit.md" "$BASE/biz-hit-related"
+)
+grep -q 'skills/billing/SKILL.md`：可读' "$BASE/biz-hit.md" || fail "已有的业务 skill 没有标成可读"
+if grep -q "$phrase" "$BASE/biz-hit.md"; then
+  fail "已配置业务 skill 时不应写未加载"
+fi
+
+cat > "$repo/biz-miss.yml" <<'EOF'
+enabled: true
+skills:
+  - skills/missing/SKILL.md
+EOF
+printf '# scope\n' > "$BASE/biz-miss.md"
+(
+  cd "$repo"
+  python3 "$AUTO/prepare-business.py" "$repo/biz-miss.yml" "$BASE/biz-miss.md" "$BASE/biz-miss-related"
+)
+grep -q '未找到，未能验证' "$BASE/biz-miss.md" || fail "缺失的业务 skill 没有标成未能验证"
+
+cat > "$repo/biz-bad.yml" <<'EOF'
+enabled: true
+skills:
+  - skills/billing/SKILL.md
+related_repos:
+  - ../outside
+EOF
+printf '# scope\n' > "$BASE/biz-bad.md"
+(
+  cd "$repo"
+  python3 "$AUTO/prepare-business.py" "$repo/biz-bad.yml" "$BASE/biz-bad.md" "$BASE/biz-bad-related"
+)
+grep -q '仓库名不合法，未检出' "$BASE/biz-bad.md" || fail "非法相关仓库没有被拒绝"
+
+src="$BASE/sources/acme/billing"
+mkdir -p "$src/skills/settle"
+git -C "$src" init -b main >/dev/null
+git -C "$src" config user.email test@example.com
+git -C "$src" config user.name test
+printf '# settle\n' > "$src/skills/settle/SKILL.md"
+git -C "$src" add skills/settle/SKILL.md
+git -C "$src" commit -m settle >/dev/null
+cat > "$repo/biz-remote.yml" <<'EOF'
+enabled: true
+skills:
+  - acme/billing:skills/settle/SKILL.md
+related_repos:
+  - acme/billing
+EOF
+printf '# scope\n' > "$BASE/biz-remote.md"
+(
+  cd "$repo"
+  AUTO_REVIEW_SOURCE_ROOT="$BASE/sources" AUTO_REVIEW_READ_TOKEN='ghp_should_not_leak' \
+    python3 "$AUTO/prepare-business.py" "$repo/biz-remote.yml" "$BASE/biz-remote.md" "$BASE/biz-remote-related"
+)
+grep -q 'acme/billing:skills/settle/SKILL.md`：可读' "$BASE/biz-remote.md" || fail "本地只读检出的业务 skill 没有标成可读"
+if grep -q 'ghp_should_not_leak' "$BASE/biz-remote.md"; then
+  fail "检出结果写出了令牌"
+fi
+if [ -d "$BASE/biz-remote-related/acme__billing/.git" ]; then
+  if git -C "$BASE/biz-remote-related/acme__billing" remote get-url origin >/dev/null 2>&1; then
+    fail "只读检出仍留着 origin"
+  fi
+fi
+
+cat > "$repo/biz-scalar.yml" <<'EOF'
+skills: skills/billing/SKILL.md
+EOF
+if (
+  cd "$repo"
+  python3 "$AUTO/prepare-business.py" "$repo/biz-scalar.yml" "$BASE/biz-scalar.md" "$BASE/biz-scalar-related"
+) >/dev/null 2>"$BASE/biz-scalar.err"; then
+  fail "skills 写成标量时应失败"
+fi
+grep -q '请写成列表' "$BASE/biz-scalar.err" || fail "skills 标量没有说明要写成列表"
 
 if command -v actionlint >/dev/null 2>&1; then
   actionlint -shellcheck= -pyflakes= "$AUTO/workflows/auto-review-claude.yml" "$AUTO/workflows/auto-review-codex.yml"

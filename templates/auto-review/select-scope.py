@@ -22,7 +22,7 @@ ASSIGN_RE = re.compile(
 )
 INT_KEYS = ("lookback_days", "max_files", "max_diff_lines")
 BOOL_KEYS = ("enabled", "post_when_empty")
-LIST_KEYS = ("paths", "repos")
+LIST_KEYS = ("paths", "repos", "skills", "related_repos")
 
 
 def redact(text):
@@ -39,6 +39,8 @@ def parse(text):
         "post_when_empty": False,
         "paths": [],
         "repos": [],
+        "skills": [],
+        "related_repos": [],
     }
     section = None
     for raw in text.splitlines():
@@ -49,7 +51,7 @@ def parse(text):
         stripped = raw.strip()
         if stripped.startswith("- "):
             if section not in LIST_KEYS:
-                raise SystemExit("列表项没有挂在 paths 或 repos 下")
+                raise SystemExit("列表项没有挂在 paths、repos、skills 或 related_repos 下")
             item = stripped[2:].strip().strip("'\"")
             if item:
                 data[section].append(item)
@@ -59,9 +61,9 @@ def parse(text):
         key, val = stripped.split(":", 1)
         key = key.strip()
         val = val.strip().strip("'\"")
-        if val == "":
+        if val == "" or val == "[]":
             if key in LIST_KEYS:
-                section = key
+                section = key if val == "" else None
                 data[key] = []
                 continue
             raise SystemExit("配置项没有值：" + key)
@@ -70,6 +72,8 @@ def parse(text):
             if val.lower() not in ("true", "false"):
                 raise SystemExit(key + " 只能是 true 或 false")
             data[key] = val.lower() == "true"
+        elif key in LIST_KEYS:
+            raise SystemExit(key + " 请写成列表")
         elif key in INT_KEYS:
             if not val.isdigit() or int(val) < 1:
                 raise SystemExit(key + " 必须是正整数")

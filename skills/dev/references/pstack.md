@@ -150,7 +150,40 @@ babysit 可以用来看 CI 和评审讨论是否还绿。它若写到合并，�
 - 上游对照放在本引用文件，不写进每次都加载的长文。共享规则只留停点。
 - 命令名、参数和「`/dev` 后面跟动作」的路由不变，所以没有别名表。
 - 合入停点除了写在规则里，还写进可选的 hook 示例：Claude Code 的 deny，以及 Codex 的 `prefix_rule`。默认安装不复制这些示例。
-- 定时评审不新增命令，也不进 `/dev` 的自动流程。模板在 `templates/auto-review/README.md`，只产出意见。
+- 定时评审不新增命令，也不进 `/dev` 的自动流程。模板在 `templates/auto-review/README.md`，只产出意见。workflow 不内置 schedule。
+
+## 升级钉扎
+
+本仓库把同一次提交和版本写在三处：本文件、`extras.md`、`README.md`。三条工具的更新命令写在 `extras.md` 的「升级本机的 pstack」。
+
+```bash
+python3 scripts/pstack-check.py --offline
+python3 scripts/pstack-check.py
+```
+
+`--offline` 不访问网络。不带参数时读 GitHub 上的 `plugin.json`、`pstack/skills` 和 Claude 实际安装的 `harness/pstack/claude-code/skills`。
+
+## 本地怎么看出融合
+
+这台环境没有启动 Cursor、Claude Code 或 Codex，也没有在里面跑过 `/dev`。下面是装好之后可以自己做的一次试跑。文件级对照用上面的检查脚本。
+
+1. 按 `extras.md` 安装 agent-kit，并在 Cursor 或 Claude Code 安装 pstack。Codex 跳过 pstack 安装。
+2. 在一个只含单仓改动的示例仓库里说：给订单查询加按创建时间筛选，只改 order-api，验收是查询结果只包含范围内的订单。
+3. 摸底阶段应读 `/how` 和 `/why`。Claude Code 为 `/pstack:how` 和 `/pstack:why`。读不到就写「未加载 pstack：」加上 skill 名。
+4. 方案阶段应读 `/architect`，然后按 `templates/DESIGN.md` 写 `DESIGN.md`。有跨仓接口时按 `templates/cross-repo-contract.md` 写约定，并在改提供方和调用方之前更新。
+5. 联调阶段按 `templates/delivery.md` 写交付说明。prove-it-works 只管证据，不改这份结构。
+6. 回报里应有上游 skill 名单，或「未加载 pstack：」加上 skill 名。不应调用 `/poteto-mode`，也不应合并。
+
+## 文档由谁写
+
+| 文档 | 谁写 | 何时 | 结构 |
+| --- | --- | --- | --- |
+| `templates/SURVEY.md` | dev-explore | 摸底 | 模板里的章节。`/how` 讲子系统怎么跑，`/why` 从提交和 PR 讲原因 |
+| `templates/DESIGN.md` | dev-design | 方案 | `skills/dev-design/references/sections.md` 的章节。`/architect` 定调用方用法、类型和模块边界 |
+| `templates/cross-repo-contract.md` | dev-design | 有跨仓接口时，先于提供方和调用方 | 模板自己的章节 |
+| `templates/delivery.md` | dev-verify | 联调收口 | 结论、业务层、仓库层、跨仓库收口、证据、失败与修复、未验证与风险 |
+
+`/architect`、`/how`、`/why` 不替换这些模板。上游还有 `technical-writing`。`/dev` 没有路由到它。写作用 `templates/WRITING.md`。
 
 这次没改，要改需要另一次决定：
 

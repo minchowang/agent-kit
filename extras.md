@@ -18,7 +18,34 @@
 - Claude Code：`/plugin marketplace add cursor/plugins`，然后 `/plugin install pstack@cursor-plugins`。命令带前缀，例如 `/pstack:poteto-mode`
 - Codex：上游没有安装入口。不要把 pstack 目录复制到 `~/.agents/skills`
 
-安装脚本不执行这些命令。更新前重新读 `plugin.json` 的版本和当时的提交，再改上面两处钉扎。
+安装脚本不执行这些命令。本机怎么更新、怎么改钉扎，见下面两节。
+
+## 升级本机的 pstack
+
+Cursor 的上游 README 只写了 `/add-plugin pstack`，没有写更新命令。
+
+2026-07-25 Cursor 员工 deanrie 在论坛说明：市场插件在启动或窗口聚焦时刷新。用 `/add-plugin` 从 GitHub 装上的插件会钉在当时的提交，Update 或 Reinstall 仍是那份快照。已装版本的目录在 `~/.cursor/plugins/cache/`。这是论坛回复，不是产品文档。
+
+<https://forum.cursor.com/t/plugin-update-version-management-how-are-installed-plugins-updated/166454>
+
+Claude Code 第三方市场默认不自动更新。在 `/plugin` 里打开 `cursor-plugins` 的自动更新，或执行 `claude plugin update pstack@cursor-plugins`。
+
+市场钉到完整小写提交时，更新市场不会跟着 `main` 走。见 <https://code.claude.com/docs/en/plugins/marketplace-reference>。`plugin.json` 写了版本时，版本字符串不变，`claude plugin update` 可能显示已经最新并跳过新提交。见 <https://code.claude.com/docs/en/plugins/host-marketplace>。这次钉的版本是 `0.15.48`，所以只看命令输出不够。
+
+Codex 没有官方安装入口，没有可升级的那一份。要看上游时，打开钉扎提交上的 GitHub 目录，不要复制进 `~/.agents/skills`。
+
+## 改本仓库的钉扎
+
+三处都要改成同一次提交和同一个 `plugin.json` 版本：`extras.md`、`README.md`、`skills/dev/references/pstack.md`。
+
+```bash
+python3 scripts/pstack-check.py --offline
+python3 scripts/pstack-check.py
+```
+
+第一条只对本地三处。第二条读 GitHub。退出码 0 表示钉扎等于 `main`，且映射到的 skill 都在。退出码 2 表示钉扎落后于 `main`。退出码 1 表示三处不一致，或钉扎提交里缺了映射到的名字。
+
+看差异时打开 `https://github.com/cursor/plugins/compare/41e400932eca14f289e7db717a70455256b6d388...main`。核对 `pstack/skills/` 和 `harness/pstack/claude-code/skills/`。Claude Code 装的是 harness 那棵树。映射表里的名字还在，才改三处钉扎。名字没了，先改 `skills/dev/references/pstack.md` 的对照，再改钉扎。
 
 优先用工具自带的命令，而不是再装一套相近的 skill：
 
@@ -27,7 +54,7 @@
 
 ## 定时自动评审
 
-模板在 `templates/auto-review/`。复制到业务仓库并填写配置后才运行。安装脚本不复制 workflow，也不写入密钥。PR 评审仍用各家官方能力，定时任务只出意见。
+模板在 `templates/auto-review/`。复制到业务仓库并填写配置后才运行。安装脚本不复制 workflow，也不写入密钥。workflow 不内置 schedule，由人手动触发，或由仓库外的调度发 `repository_dispatch`。PR 评审仍用各家官方能力，这次扫描只出意见。要做端到端判断，在配置里写业务 skill 和相关仓库。没写时报告写「未加载业务 skill，未做端到端判断」。
 
 ## superpowers
 

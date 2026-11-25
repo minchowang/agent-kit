@@ -151,13 +151,13 @@ pstack（Lauren Tan，MIT，<https://github.com/cursor/plugins/tree/main/pstack>
 | 接着做 | `/dev` | `progress.md` | `/recall` 只补对话，不代替进度文件 |
 | 体检、排障、复盘、手册 | 同名命令 | `/why`、`/how`；复盘和手册无对应流程 | 报告和手册仍由这些命令写 |
 
-已经能写成验收样例就直接 `/dev`。Claude Code 里上游命令带 `pstack:` 前缀，例如 `/pstack:reframe`。Codex 没有 pstack 的官方安装入口，没装或读不到时写「未加载 pstack：」加上 skill 名，用上表右列的步骤。
+已经能写成验收样例就直接 `/dev`。Claude Code 里上游命令带 `pstack:` 前缀，例如 `/pstack:reframe`。Codex 没有 pstack 的官方安装入口，没装或读不到时写「未加载 pstack：」加上 skill 名，用上表右列的步骤。升级钉扎和本地试跑写在 `extras.md` 和 `skills/dev/references/pstack.md`。
 
 ### 定时自动评审
 
-定时扫描看已经合进默认分支的代码，只把意见写进 issue 或自动化输出。它不改主干，也不代替 `/dev-review` 里这次交付的交叉评审。PR 仍用各家官方的 PR 评审：Claude 的 `/code-review`、Codex 的云端 code review、Cursor Bugbot。
+扫描看已经合进默认分支的代码，只把意见写进 issue 或自动化输出。它不改主干，也不代替 `/dev-review` 里这次交付的交叉评审。PR 仍用各家官方的 PR 评审：Claude 的 `/code-review`、Codex 的云端 code review、Cursor Bugbot。
 
-可复制的 workflow、提示词和配置在 `templates/auto-review/`。复制到业务仓库并填写目录、频率和密钥后才运行。安装脚本不复制这些文件。启用步骤、三家工具的降级和来源都写在该目录的 README。
+可复制的 workflow、提示词和配置在 `templates/auto-review/`。workflow 只有手动触发和 `repository_dispatch`，不内置 schedule。复制到业务仓库并填写目录和密钥后才运行。要按业务流看端到端是否合理，在配置里写业务 skill 和相关仓库。没写时报告会写「未加载业务 skill，未做端到端判断」。安装脚本不复制这些文件。启用步骤、三家工具的降级和来源都写在该目录的 README。
 
 合并、生产发布、生产配置或数据，以及会改变业务结果又推不出的决定，以 `shared/AGENTS.md` 为准。上游的 principle-never-block-on-the-human、shipping、autopilot-full 不放宽这些停点。`/dev` 不调用 `/poteto-mode`，避免被路由进会自行合并的 playbook。
 
@@ -618,5 +618,6 @@ tests/test-install.sh
 - spec-kit 除 Copilot 以外的 `--integration` 值没有逐个核实。`example-skills` 会装上一整组示例，没有看到只装 webapp-testing 的官方命令。superpowers 没有看到「只对当前仓库启用」的官方开关。
 - 上面的 X 帖是通过公开页面读的，不是通过本机的 X 接口。
 - dev 的七步流程只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
-- 没有在本环境安装或启动 pstack，所以没有观察 Cursor 或 Claude Code 是否加载了上游 skill。Codex 没有官方安装入口，这一点来自对上游仓库的检索，不是一次产品内实测。
+- 没有在本环境安装或启动 pstack，所以没有观察 Cursor 或 Claude Code 是否加载了上游 skill。Codex 没有官方安装入口，这一点来自对上游仓库的检索，不是一次产品内实测。钉扎和映射只跑过 `scripts/pstack-check.py`。
+- 没有在本环境跑过自动评审的 workflow，也没有用真实令牌检出别的仓库。业务 skill 的加载只在临时目录里测过脚本。
 - 仓库里没有凭据、私人对话或某台机器专用的路径。公司内部的约定放在本机的 `~/.agents/agent-kit.local.md`，不进仓库。

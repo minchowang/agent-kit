@@ -1,5 +1,8 @@
 # 复制为 .github/auto-review/config.yml 后再改。不要写入密钥。
 # repos 只是待复制的仓库清单。workflow 不会按这份清单克隆别的仓库。
+# skills 留空时，报告写「未加载业务 skill，未做端到端判断」，并且不检出 related_repos。
+# 本仓 skill 写相对路径。别的仓库写成 owner/repo:相对路径。不要写绝对路径，也不要写 ..。
+# related_repos 只在 skills 非空时浅克隆。令牌放在 secret AUTO_REVIEW_READ_TOKEN。
 enabled: true
 lookback_days: 7
 max_files: 40
@@ -9,3 +12,5 @@ repos:
   - YOUR_ORG/YOUR_REPO
 paths:
   - src/REPLACE_ME
+skills:
+related_repos:

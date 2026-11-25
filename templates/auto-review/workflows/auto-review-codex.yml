@@ -4,10 +4,9 @@
 name: agent-kit auto review codex
 
 on:
-  schedule:
-    # 周一 02:00 UTC，约等于北京时间周一 10:00。公开仓库长期没有活动时，GitHub 会停掉 schedule。
-    - cron: "0 2 * * 1"
   workflow_dispatch:
+  repository_dispatch:
+    types: [auto-review]
 
 permissions:
   contents: read
@@ -90,6 +89,16 @@ jobs:
 
       - name: Place scope
         run: cp "$RUNNER_TEMP/scope/scope.md" auto-review-scope.md
+
+      - name: Prepare business context
+        env:
+          AUTO_REVIEW_READ_TOKEN: ${{ secrets.AUTO_REVIEW_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 .github/auto-review/prepare-business.py \
+            .github/auto-review/config.yml \
+            auto-review-scope.md \
+            auto-review-related
 
       - name: Check API key
         id: key

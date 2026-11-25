@@ -335,6 +335,16 @@ done
 grep -F -q 'Bash(gh pr merge *)' "$ROOT/templates/hooks/claude/settings.example.json" || fail "Claude 示例没有拒绝合并"
 grep -q 'gh", "pr", "merge"' "$ROOT/templates/hooks/codex/rules/default.rules" || fail "Codex 示例没有拒绝合并"
 grep -q '本脚本不安装它' "$ROOT/scripts/install.sh" || fail "安装脚本没有说明不安装 pstack"
+python3 "$ROOT/scripts/pstack-check.py" --offline || fail "pstack 钉扎检查未通过"
+neg="$BASE/pstack-drift"
+mkdir -p "$neg/skills/dev/references"
+cp "$ROOT/extras.md" "$ROOT/README.md" "$neg/"
+cp "$ROOT/skills/dev/references/pstack.md" "$neg/skills/dev/references/pstack.md"
+sed -i 's/0.15.48/0.0.0/' "$neg/extras.md"
+if python3 "$ROOT/scripts/pstack-check.py" --offline --root "$neg" > "$BASE/pstack-drift.out"; then
+  fail "钉扎不一致时检查应失败"
+fi
+grep -q 'extras.md' "$BASE/pstack-drift.out" || fail "钉扎检查没有指出不一致的文件"
 if grep -R -n -E 'uv tool install|plugin install|git clone' "$ROOT/scripts"; then
   fail "安装脚本不应自动拉取第三方内容"
 fi
