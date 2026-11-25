@@ -15,6 +15,7 @@
 | `DIAGRAMS.md` | 画图时选格式和画法，不复制到项目 |
 | `diagrams/` | 统一的图样式：Mermaid 主题、SVG 样式表和骨架，由 `scripts/render-diagram.py` 使用；`whiteboard.json` 是飞书画板 DSL 按角色取的颜色 |
 | `DoD.md` | 从验收标准抄出的清单 |
+| [backfill-acceptance/](backfill-acceptance/SKILL.md) | 可复制到业务仓库的 Skill 示例，含联调与巡检共用的离线验收脚本 |
 | `features.json` | 长任务的功能列表，做完并验证后才把 `passes` 改成 true |
 | `AGENTS.md` | 项目级说明骨架 |
 | `module-AGENTS.md` | 子目录示例，放进去时改名为 `AGENTS.md` |

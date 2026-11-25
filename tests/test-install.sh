@@ -189,6 +189,8 @@ if errors:
 print("frontmatter ok")
 PY
 ok "skill frontmatter"
+python3 "$ROOT/tests/backfill-acceptance.py" || fail "回溯验收示例结果错误"
+ok "回溯验收示例"
 
 grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少标记"
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
