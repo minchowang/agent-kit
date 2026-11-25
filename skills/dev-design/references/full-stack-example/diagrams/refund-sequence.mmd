@@ -5,7 +5,7 @@ sequenceDiagram
   participant C as channel-gateway
   participant K as Kafka
   W->>O: POST /orders/{id}/refunds【增】
-  O->>O: 锁订单行，校验可退金额
+  O->>O: 先按幂等键查，再锁行校验
   O->>P: CreateRefund【增】
   P->>C: ChannelRefund【复用】
   C-->>P: 受理 PROCESSING

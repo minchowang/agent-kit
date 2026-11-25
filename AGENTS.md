@@ -13,7 +13,7 @@
   - 不再新增会自动触发的入口。两边共用的规则写进 `shared/AGENTS.md`，共用的写法写进 `templates/WRITING.md`，不在各命令里复制。
   - 内部平台的命令、地址和默认值写进用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库。
   - 外部 skill 的做法改写进对应步骤，就地注明出处，不在运行时链接、下载或调用对方。上游 pstack 的来源、提交、每个文件的 blob 和改写位置登记在 `UPSTREAM.md`，许可全文在 `third_party/`。对照上游只用 `scripts/upstream-diff.py`，它只打印报告。
-- `templates/`：项目可以复制的摸底、方案、计划、交付和说明骨架。安装脚本默认不复制。
+- `templates/`：项目可以复制的技术方案、复盘、排障、手册、汇报和说明骨架。安装脚本默认不复制。
 - `templates/hooks/`：hook 示例。默认不安装，只有 `--hooks-into` 或用户自己复制时才进入项目。
 
 不要新增名为 `plan` 或 `verify` 的 skill。Claude Code 里同名 skill 会顶替内置命令：`/plan` 是计划模式，`/verify` 是构建并运行应用。三套方案用 dev-options，拆解用 dev-plan，对照验收标准取证用 dev-verify。
@@ -30,7 +30,7 @@
 | 公司内部的平台、仓库位置和命令 | 用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库 |
 | 外部的好做法 | 改写进上面对应的那一处，就地写出处，需要对照上游的登记进 `UPSTREAM.md` |
 
-先问这条规则能不能不靠文字：能用结构消除就改结构，能让错误写不出来就用类型或 lint，能用测试检验就写测试，都不行才写成文字。写成文字的，配一个违反它的例子。加完跑 `./tests/test-install.sh`。
+先问这条规则能不能不靠文字：能用结构消除就改结构，能让错误写不出来就用类型或 lint，能用测试检验就写测试，都不行才写成文字。写成文字的，配一个违反它的例子。这个顺序改写自 cursor/plugins 的 pstack principle-encode-lessons-in-structure（MIT），出处见 `UPSTREAM.md`。加完跑 `./tests/test-install.sh`。
 
 ## 改安装脚本时
 

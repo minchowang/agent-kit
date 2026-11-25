@@ -2,7 +2,7 @@ flowchart LR
   W[web<br/>订单详情页]:::entry
   O[order-api<br/>退款受理]:::process
   P[payment-service<br/>退款单与状态机]:::process
-  C[channel-gateway<br/>支付渠道]:::untouched
+  C[channel-gateway<br/>支付渠道，只联调]
   K[(Kafka<br/>refund_events)]:::store
   M[(MySQL<br/>refund_order)]:::store
   F[finance-etl<br/>净收入日报]:::process
@@ -21,13 +21,10 @@ flowchart LR
   I -.->|生成代码| O
   I -.->|生成代码| P
 
-  class O,W changed
-  class P,F,I new
+  class O,W,P,F,I changed
 
   classDef entry fill:#ece9f7,stroke:#7c6bc4
   classDef process fill:#e3f1ef,stroke:#3f8f85
   classDef control fill:#f9e6df,stroke:#d0694a
   classDef store fill:#efeeea,stroke:#8a8880
-  classDef new stroke:#3a8a55,stroke-width:2.5px
   classDef changed stroke:#c08a1e,stroke-width:2.5px
-  classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c

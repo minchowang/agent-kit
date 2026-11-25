@@ -486,7 +486,7 @@ skills/work-research/SKILL.md     调研
 skills/work-watch/SKILL.md        巡检和每日简报
 skills/work-oncall/SKILL.md       答疑和工单
 skills/work-data/SKILL.md         取数和指标分析
-templates/                        技术方案、进度、复盘、排障、手册、汇报、整理、调研、写作与画图规范、短索引、审查、自检、数据校验和对数 SQL
+templates/                        技术方案、复盘、排障、手册、汇报、整理、调研、写作与画图规范、短索引、审查、自检、数据校验和对数 SQL
 templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样式表和骨架
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
@@ -521,7 +521,7 @@ tests/test-install.sh
 - Claude Code `--add-dir`：<https://code.claude.com/docs/en/cli-reference>、<https://code.claude.com/docs/en/large-codebases>
 - Claude Code hooks、权限、`/goal`、命令和最佳实践：<https://code.claude.com/docs/en/hooks>、<https://code.claude.com/docs/en/permissions>、<https://code.claude.com/docs/en/goal>、<https://code.claude.com/docs/en/commands>、<https://code.claude.com/docs/en/best-practices>
 - Cursor skills、rules、hooks：<https://cursor.com/docs/skills>、<https://cursor.com/docs/rules>、<https://cursor.com/docs/hooks>
-- ExecPlan 文章已归档，本仓库只保留里程碑、每步验收、决策日志和进度：<https://cookbook.openai.com/articles/codex_exec_plans>
+- ExecPlan 文章已归档，本仓库只保留切片验收和开发进展：<https://cookbook.openai.com/articles/codex_exec_plans>
 - 十条提示的来源：<https://x.com/Khazix0918/status/2122268349707219333>
 
 技能文件的 frontmatter 只用共通的 `name` 和 `description`；手动命令另加 Claude Code 的 `disable-model-invocation: true`，Codex 侧用 `agents/openai.yaml` 关闭隐式调用。`description` 是一行，短于 500 字。

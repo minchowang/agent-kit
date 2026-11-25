@@ -1,6 +1,6 @@
 flowchart LR
-  I[idl<br/>refund.proto]:::control --> P[payment-service<br/>消费者先关]:::process
-  P --> O[order-api<br/>入口在 refund_partial 后]:::process
+  I[idl<br/>生成代码]:::control --> P[payment-service<br/>先上：新 Topic 没有存量消费者]:::process
+  P --> O[order-api<br/>入口在 refund_partial 后，开始消费事件]:::process
   O --> F[finance-etl<br/>dwd 和日报]:::process
   F --> W[web<br/>退款入口]:::entry
   W --> S{打开 refund_partial}:::control

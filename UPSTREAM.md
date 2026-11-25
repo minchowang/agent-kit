@@ -2,7 +2,7 @@
 
 本仓库以多仓库联合开发的全流程为骨架，外部的好做法改写进骨架里对应的那一步，就地注明出处。不在运行时链接、下载或调用外部 skill，安装也不碰它们。
 
-obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源，出处写在被改写的那一行旁边。下面单独登记的是 cursor/plugins 的 pstack，它更新频繁，用脚本对照。
+obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源，出处写在被改写的那一行旁边。例外是 `shared/AGENTS.md`：它每次会话都加载，为省篇幅不写出处，改写进它的条目只在这里登记。下面单独登记的是 cursor/plugins 的 pstack，它更新频繁，用脚本对照。
 
 ## pstack
 
@@ -27,13 +27,13 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 | --- | --- | --- |
 | `pstack/skills/how/SKILL.md` | `dbddbecf2a911a5216c3a611f20bf95db809a938` | dev-explore 第 4 步：现状写给没接触过的资深工程师 |
 | `pstack/skills/why/SKILL.md` | `99397830ddc11c8d7118272a4a3b2e59c8803891` | dev-explore 第 4 步：从提交和 PR 记录回答为什么 |
-| `pstack/skills/reframe/SKILL.md` | `57a219851a939cfb1ee46ed74b20a5196a983539` | dev-explore 第 11 步：业界叫法和核实过的先例、没提但该关心的；DESIGN「背景与现状」的业界叫法表和「备选方案」对照先例 |
+| `pstack/skills/reframe/SKILL.md` | `57a219851a939cfb1ee46ed74b20a5196a983539` | dev-explore 第 11 步：业界叫法和核实过的先例、没提但该关心的；DESIGN「背景」的业界叫法表和「备选方案」对照先例 |
 
 ### 方案和技术文档
 
 | 上游文件 | blob | 改写进了 |
 | --- | --- | --- |
-| `pstack/skills/architect/SKILL.md` | `0c1a1338ff46497bf9086abab9dd9c44d244cd66` | dev-design 的 `references/sections.md`「待决策」：比较两种形状 |
+| `pstack/skills/architect/SKILL.md` | `0c1a1338ff46497bf9086abab9dd9c44d244cd66` | dev-design 的 `references/sections.md`「备选方案」：比较两种形状 |
 | `pstack/skills/technical-writing/SKILL.md` | `6f53776d935064370738bebe79f9fc8f39987ade` | `templates/WRITING.md`：数量和目录树附生成命令 |
 | `pstack/skills/principle-explain-the-number/SKILL.md` | `7ff00fcf8805872cfb500308ed2bdf5fdd5d6b8b` | `templates/WRITING.md`：性能和实验数字附运行次数、离散和限制因素 |
 
@@ -84,6 +84,7 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 | 上游文件 | blob | 改写进了 |
 | --- | --- | --- |
 | `pstack/skills/principle-minimize-reader-load/SKILL.md` | `19dd4876d6e92c04caa2729d37ac87ac126d20ed` | dev-audit 第 5 步：30 秒测试 |
+| `pstack/skills/principle-encode-lessons-in-structure/SKILL.md` | `4a96f77fe70e36cb030f9c5efa142f66877bf58a` | 根目录 `AGENTS.md`「加一条新规则时」：先用结构、类型、测试，最后才写文字并配反例 |
 | `pstack/skills/correct/SKILL.md` | `c45e06f48a0982ae19f92c6e83a8cd05988097a3` | dev-retro 第 10 步：结构、类型、测试、规则的顺序 |
 
 ### 没有吸收的
@@ -99,7 +100,7 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 | principle-experience-first | 偏产品和界面；做法对比用 dev-options |
 | technical-writing 的英文句法层、unslop、no-comments | 针对英文写作或代码注释；中文写法在 `templates/WRITING.md`，注释规则在你的全局规则 |
 | in-your-own-words、figure-it-out | dev-explore 第 2 步和一次做完的回执已经覆盖 |
-| recall、reflect、show-me-your-work、automate-me | 依赖 Cursor 的对话记录；进度以 `progress.md` 为准 |
+| recall、reflect、show-me-your-work、automate-me | 依赖 Cursor 的对话记录；进度以 `DESIGN.md` 文末的「开发进展」为准 |
 | statechart、typescript-best-practices、benchmark-checklist、形式化验证和 maintain 系列、make-bot-ui、ketchup、teach、bro | 和具体技术栈或单一场景绑定，用到时你自己点名装 |
 | 其余 playbook：bug-fix、feature、investigation、refactoring、perf-issue、prototype、runtime-forensics 等 | 流程由 dev 各命令承担，其中的原则已按上面各节吸收 |
 

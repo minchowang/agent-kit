@@ -37,7 +37,6 @@ LONG_PARAGRAPH = 250
 URL = re.compile(r"<https?://[^>]*>|\(https?://[^)]*\)|https?://\S+")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 MARK = re.compile(r":\s*([^:【\n]+?)\s*【(增|改|复用)】")
-STATES = {"增", "改", "复用"}
 PROGRESS = re.compile(r"本地提交|本地验证|worktree|已验证|已跑通|已取证|待取证|未取证|\d+\s*个(?:测试|用例)?\s*通过")
 DIAGRAM_EXT = (".mmd", ".svg", ".puml", ".board.json")
 
@@ -70,7 +69,8 @@ def strip_code(lines, keep_inline=False):
         line = re.sub(r"<!--.*?-->", "", line)
         if "<!--" in line:
             line, comment = line.split("<!--", 1)[0], True
-        out.append(re.sub(r"`([^`]*)`", r"\1" if keep_inline else "", line))
+        keep = keep_inline or line.lstrip().startswith("#")
+        out.append(re.sub(r"`([^`]*)`", r"\1" if keep else "", line))
     return out
 
 
@@ -141,43 +141,18 @@ def spans(lines, level=2):
     return out
 
 
-def first_table(raw):
-    rows = []
-    for row in raw:
-        if row.strip().startswith("|"):
-            cells = row.strip().strip("|").replace("\\|", "\0").split("|")
-            rows.append([c.replace("\0", "|").strip() for c in cells])
-        elif rows:
-            break
-    return (rows[0], rows[2:]) if len(rows) >= 2 else None
-
-
-def table_after(raw, label):
-    for i, line in enumerate(raw):
-        if line.strip().startswith(label):
-            rows = []
-            for row in raw[i + 1:]:
-                if row.strip().startswith("|"):
-                    cells = row.strip().strip("|").replace("\\|", "\0").split("|")
-                    rows.append([c.replace("\0", "|").strip() for c in cells])
-                elif rows or row.strip():
-                    break
-            if len(rows) >= 2:
-                return rows[0], rows[2:]
-            return None
-    return None
-
-
 def clean_name(text):
     return re.sub(r"[`*]", "", text).strip()
 
 
-def contains(text, part):
-    return re.search(r"(?<![A-Za-z0-9_])" + re.escape(part) + r"(?![A-Za-z0-9_])", text) is not None
-
-
 def has_diagram(body):
     return any(re.search(r"!\[[^\]]*\]\(|^\s*(```|~~~)\s*(mermaid|plantuml)|<whiteboard", l) for l in body)
+
+
+def prose_len(text):
+    """读者看到的字数：去掉链接地址和空白。"""
+    text = re.sub(r"\]\([^)]*\)", "]", text)
+    return len(re.sub(r"\s", "", URL.sub("", text)))
 
 
 def check_prose(found, lines, limit=150):
@@ -187,14 +162,56 @@ def check_prose(found, lines, limit=150):
         prose = text and not re.match(r"^(#|\||- |\* |\d+\. |!\[|>|<)", text)
         if prose:
             begin = begin or no
-            para.append(re.sub(r"\]\([^)]*\)", "]", text))
+            para.append(text)
             continue
-        if para and len("".join(para)) > limit:
+        if para and prose_len("".join(para)) > limit:
             found.append((begin, "文字过长", "方案里一段超过 %d 字，改成图、表或示例，文字留一两句" % limit))
         para, begin = [], 0
 
 
 INTERFACE = re.compile(r"^\s*[-*]\s+`([^`]+)`[^\n]*?【(增|改|复用)】")
+CHANGE_PARENTS = ("各仓库改动", "各模块改动")
+
+
+def drop_comments(raw):
+    """去掉代码块之外的 HTML 注释，代码块原样保留，供图和示例的判断使用。"""
+    out, fence, comment = [], "", False
+    for line in raw:
+        mark = line.lstrip()[:3]
+        if mark in ("```", "~~~") and (not fence or mark == fence):
+            fence = "" if fence else mark
+            out.append(line)
+            continue
+        if fence:
+            out.append(line)
+            continue
+        if comment:
+            if "-->" not in line:
+                out.append("")
+                continue
+            line, comment = line.split("-->", 1)[1], False
+        line = re.sub(r"<!--.*?-->", "", line)
+        if "<!--" in line:
+            line, comment = line.split("<!--", 1)[0], True
+        out.append(line)
+    return out
+
+
+def has_example(body):
+    """有一个不是图的代码块：接口命令、响应、关键代码或配置。"""
+    fence = ""
+    for line in body:
+        m = re.match(r"^\s*(```|~~~)\s*([\w+-]*)", line)
+        if not m:
+            continue
+        if fence:
+            if m.group(1) == fence:
+                fence = ""
+            continue
+        fence = m.group(1)
+        if m.group(2).lower() not in ("mermaid", "plantuml"):
+            return True
+    return False
 
 
 def parent_title(lines, start, level):
@@ -205,66 +222,85 @@ def parent_title(lines, start, level):
     return ""
 
 
+def tracked_lines(lines):
+    out = set()
+    for title, start, end in spans(lines):
+        if title in TRACKING:
+            out.update(range(start + 1, end + 1))
+    return out
+
+
 def check_design(found, raw, lines, folder):
     check_prose(found, lines)
+    body_raw = drop_comments(raw)
     hs = headings(lines)
     first = next((no for no, level, _ in hs if level == 2), len(lines) + 1)
     top = next((no for no, level, _ in hs if level == 1), 0)
     if not any(l.strip() for l in lines[top:first - 1]):
         found.append((0, "缺概述", "标题下先写两三句概述，再开始第一节"))
-    tracked = set()
-    for title, start, end in spans(lines):
-        if title in TRACKING:
-            tracked.update(range(start + 1, end + 1))
+    tracked = tracked_lines(lines)
     for no, line in enumerate(lines, 1):
         if no in tracked:
             continue
         m = PROGRESS.search(line)
         if m:
             found.append((no, "进展", f"{m.group(0)}：方案正文只写目标状态，进展写进文末「开发进展」「联调进展」"))
-    for no, line in enumerate(section(lines, "目标"), 1):
-        if line.lstrip().startswith("- 当") and ("判定方式" not in line or "验证" not in line):
+    goal = section(lines, "目标")
+    criteria = [l for l in goal if l.lstrip().startswith("- 当")]
+    if not criteria and any(t == "目标" for _, lv, t in hs if lv == 2):
+        found.append((0, "缺验收", "「目标」里至少写一条「- 当……应该……」的验收标准"))
+    for line in criteria:
+        if "判定方式" not in line or "验证" not in line:
             found.append((0, "验收不完整", line.strip()[:40]))
     if any(l.strip().startswith("规模") for l in section(lines, "背景")):
-        check_scale(found, "DESIGN.md", lines)
-    names = {}
+        check_scale(found, lines)
     for title, start, end in spans(lines):
-        if title != "方案设计":
-            continue
-        if not has_diagram(raw[start:end]):
+        if title == "方案设计" and not has_diagram(body_raw[start:end]):
             found.append((start, "方案缺图", "方案设计里至少要有一张架构图或时序图"))
-        for line in raw[start:end]:
-            m = INTERFACE.match(line)
+    names = {}
+    for title, start, end in spans(lines, 3):
+        if title not in CHANGE_PARENTS:
+            continue
+        fence = False
+        for line in body_raw[start:end]:
+            if line.lstrip().startswith(("```", "~~~")):
+                fence = not fence
+                continue
+            m = None if fence else INTERFACE.match(line)
             if m:
                 names[clean_name(m.group(1))] = m.group(2)
     fours = spans(lines, 4)
     for title, start, end in fours:
         parent = parent_title(lines, start, 3)
-        body = raw[start:end]
+        body = body_raw[start:end]
         if parent == "关键场景" and not has_diagram(body):
             found.append((start, "场景缺图", f"{title}：要有一张时序图"))
         split = any(other.startswith(title + "/") for other, _, _ in fours)
-        if parent in ("各仓库改动", "各模块改动") and not split and not any(l.lstrip().startswith(("```", "~~~")) for l in body):
+        if parent in CHANGE_PARENTS and not split and not has_example(body):
             found.append((start, "仓库缺示例", f"{title}：要有接口示例或关键代码"))
-    sources = ["\n".join(raw)]
+    sources = ["\n".join(body_raw)]
     diagrams = os.path.join(folder, "diagrams")
     if os.path.isdir(diagrams):
         for name in sorted(os.listdir(diagrams)):
             if name.endswith((".mmd", ".puml")):
                 sources.append(open(os.path.join(diagrams, name), encoding="utf-8").read())
+    marked = {}
     for text in sources:
         for m in MARK.finditer(text):
-            name, state = clean_name(m.group(1)), m.group(2)
-            if not names and state != "复用":
-                found.append((0, "缺接口", f"图上标了 {name}【{state}】，仓库各节里没有标【增】【改】的接口"))
-                break
-            hit = name if name in names else next((k for k in names if k and (contains(name, k) or contains(k, name))), None)
-            if hit is None and state == "复用":
-                continue
-            if hit is None:
-                found.append((0, "图与清单不一致", f"{name} 图上标了{state}，仓库各节里没有写这个接口"))
-            elif names[hit] and names[hit] != state:
-                found.append((0, "图与清单不一致", f"{name} 图上是{state}，仓库那一节写的是{names[hit]}"))
+            marked.setdefault(clean_name(m.group(1)), m.group(2))
+    for name, state in marked.items():
+        if not names and state != "复用":
+            found.append((0, "缺接口", f"图上标了 {name}【{state}】，各仓库改动里没有标【增】【改】的接口"))
+            break
+        if name not in names:
+            if state != "复用":
+                found.append((0, "图与清单不一致", f"{name} 图上标了{state}，各仓库改动里没有写这个接口"))
+        elif names[name] != state:
+            found.append((0, "图与清单不一致", f"{name} 图上是{state}，仓库那一节写的是{names[name]}"))
+    if marked:
+        for name, state in names.items():
+            if state != "复用" and name not in marked:
+                found.append((0, "图与清单不一致", f"{name} 在仓库那一节标了{state}，时序图上没有"))
 
 
 LABEL = re.compile(r"(?<![A-Za-z0-9_./#@!:-])(?<!年)(?<!年 )(?<!FY\d\d )(?<!FY\d{4} )([A-Z]{1,3})(-?)(\d{1,3})(?![A-Za-z0-9.%])(?!\s*留存)")
@@ -272,14 +308,21 @@ VOCAB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vocab")
 DISABLE = re.compile(r"<!--\s*doc-check-(disable|enable)\s*([^>]*?)\s*-->")
 
 
+class VocabError(Exception):
+    pass
+
+
 def read_vocab(path):
     if not os.path.isfile(path):
         return []
     out = []
-    for line in open(path, encoding="utf-8").read().splitlines():
+    for no, line in enumerate(open(path, encoding="utf-8").read().splitlines(), 1):
         line = line.strip()
         if line and not line.startswith("#"):
-            out.append(re.compile(line))
+            try:
+                out.append(re.compile(line))
+            except re.error as exc:
+                raise VocabError(f"{path}:{no} 正则无效：{exc}")
     return out
 
 
@@ -303,9 +346,12 @@ def vocab(folder):
 
 def disabled_lines(raw):
     """<!-- doc-check-disable 规则 --> 到 <!-- doc-check-enable --> 之间不报这些规则，不写规则名表示全部。"""
-    off, active = {}, None
+    off, active, fence = {}, None, ""
     for no, line in enumerate(raw, 1):
-        m = DISABLE.search(line)
+        mark = line.lstrip()[:3]
+        if mark in ("```", "~~~") and (not fence or mark == fence):
+            fence = "" if fence else mark
+        m = None if fence or mark in ("```", "~~~") else DISABLE.fullmatch(line.strip())
         if m:
             active = (set(m.group(2).split()) or {"*"}) if m.group(1) == "disable" else None
             continue
@@ -318,6 +364,7 @@ LABEL_START = re.compile(r"^\s*(?:#{1,6}\s+|[-*]\s+|\d+\.\s+|\|\s*)$")
 def check_labels(found, lines, accept):
     hits = []
     for no, line in enumerate(lines, 1):
+        line = re.sub(r"(?<=\d)/(?=[A-Z])", " ", line)
         for m in LABEL.finditer(line):
             prefix, num = m.group(1), m.group(3)
             if any(term.fullmatch(m.group(0)) for term in accept):
@@ -355,13 +402,10 @@ def check_length(found, lines):
             found.append((no, "段落过长", f"{size} 字，拆开或改成图表"))
 
 
-def check_scale(found, kind, lines):
-    where, label = "背景", "规模"
-    line = next((l for l in section(lines, where) if l.strip().startswith(label)), None)
-    if line is None:
-        found.append((0, "规模", f"「{where}」里缺少「{label}」"))
-    elif not re.search(r"\d|待确认", line):
-        found.append((0, "规模", f"「{label}」没有数字，也没写待确认"))
+def check_scale(found, lines):
+    line = next(l for l in section(lines, "背景") if l.strip().startswith("规模"))
+    if not re.search(r"\d|待确认", line):
+        found.append((0, "规模", "「规模」没有数字，也没写待确认"))
     elif "假设" in line and "假设" not in "\n".join(section(lines, "待决策")):
         found.append((0, "规模", "标了假设的数字没有放进「待决策」"))
 
@@ -492,8 +536,11 @@ def check(path, use_external=True):
     kind = os.path.basename(path)
     inline = strip_code(raw, keep_inline=True)
     found = []
+    tracked = tracked_lines(lines) if kind == "DESIGN.md" else set()
     for no, line in enumerate(lines, 1):
         for name, pattern in RULES:
+            if name == "状态行" and no in tracked:
+                continue
             m = pattern.search(inline[no - 1] if name == "空表格行" else line)
             if m:
                 found.append((no, name, m.group(0)))
@@ -515,7 +562,8 @@ def check(path, use_external=True):
             m = word.search(line)
             if m:
                 found.append((no, "禁用词", m.group(0)))
-    check_length(found, inline)
+    if kind != "DESIGN.md":
+        check_length(found, inline)
     for no, line in enumerate(lines, 1):
         if line.startswith("#"):
             rest = [l.strip() for l in lines[no:] if l.strip()]
@@ -523,6 +571,8 @@ def check(path, use_external=True):
                 found.append((no, "空章节", line.strip()))
     if kind in STRUCTURE:
         check_structure(found, kind, lines)
+        if any(l.strip().startswith("阶段：摸底完成") for l in section(lines, "开发进展")):
+            found = [f for f in found if f[1:] != ("缺少章节", "方案设计")]
     if kind == "DESIGN.md":
         check_design(found, raw, lines, folder)
         check_diagrams(found, folder)
@@ -568,7 +618,12 @@ def main(argv):
         return 2
     bad = 0
     for path in collect(args, recent):
-        for no, name, frag in check(path, use_external):
+        try:
+            results = check(path, use_external)
+        except VocabError as exc:
+            print(f"doc-check：词表写错了，{exc}", file=sys.stderr)
+            return 2
+        for no, name, frag in results:
             bad += 1
             print(f"{path}:{no}: [{name}] {frag}")
     for tool in sorted(MISSING):

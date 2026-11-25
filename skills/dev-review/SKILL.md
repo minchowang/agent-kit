@@ -11,7 +11,7 @@ disable-model-invocation: true
 ## 何时使用
 
 - 方案评审：`DESIGN.md` 写完、拿去和同事评审之前。
-- 代码评审：任务实现落地、联调之前，对照 `DESIGN.md` 和验收标准检查各仓库的 diff，以及这些 diff 合在一起是否自洽。代码评审的仓库层和跨仓库收口写进 `reviews/`，由 dev-verify 汇入 DESIGN「联调进展」。
+- 代码评审：任务实现落地、联调之前，对照 `DESIGN.md` 和验收标准检查各仓库的 diff，以及这些 diff 合在一起是否自洽。代码评审的仓库层和跨仓库收口写进 `reviews/`，DESIGN「联调进展」只链到这些文件，dev-verify 在回报里汇总结论。
 
 用户写了「方案」或「代码」就按它来；没写时，方案还在评审中、还没有代码改动就审方案，已经有 diff 就审代码。
 
@@ -21,7 +21,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md`、`index.md` 和待审任务。需要时读被审仓库根目录和改动目录里的 `AGENTS.md` 或 `CLAUDE.md`。只读代码，只写交付目录里的 `reviews/`、`DESIGN.md` 的「开发进展」和总目录的 `index.md`。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md`、`index.md` 和待审任务。需要时读被审仓库根目录和改动目录里的 `AGENTS.md` 或 `CLAUDE.md`。只读代码，只写交付目录里的 `reviews/`、`DESIGN.md` 的「开发进展」和「Todo」，以及总目录的 `index.md`。
 
 1. 取评审对象：方案评审取 `DESIGN.md` 和 `diagrams/`；代码评审先 `git fetch`，再相对最新的 `origin/<目标分支>` 取完整 diff，不依赖开发时的自述。
 2. 派审查者：每个审查者是一个没看过实现过程的新子任务，只给它评审对象、DESIGN、验收标准、被审仓库的 `AGENTS.md` 或 `CLAUDE.md` 和 `REVIEW.md`（如果有）以及仓库的读权限，各自只看一个视角。单仓库的小改派 1 个，综合所有视角，这 1 个就交给另一个模型；跨仓库派 3 到 4 个，最多 4 个：

@@ -30,7 +30,16 @@ def parse_record():
     commit = re.search(r"^- 提交：`([0-9a-f]{40})`", text, re.M)
     if not (repo and base and commit):
         raise RuntimeError("UPSTREAM.md is missing repo, path or commit")
-    rows = re.findall(r"^\| `([^`]+)` \| `([0-9a-f]{40})` \| (.+?) \|$", text, re.M)
+    if len(re.findall(r"^- 仓库：", text, re.M)) > 1:
+        raise RuntimeError("UPSTREAM.md registers more than one upstream; only one is supported")
+    rows = []
+    for no, line in enumerate(text.splitlines(), 1):
+        if not line.startswith("| `"):
+            continue
+        m = re.match(r"^\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]{40})`\s*\|\s*(.+?)\s*\|\s*$", line)
+        if not m:
+            raise RuntimeError("UPSTREAM.md line %d is not `path` | `40-hex blob` | location" % no)
+        rows.append(m.groups())
     if not rows:
         raise RuntimeError("UPSTREAM.md has no absorbed files")
     return repo.group(1), base.group(1), commit.group(1), rows
