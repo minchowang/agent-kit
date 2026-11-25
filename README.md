@@ -533,6 +533,8 @@ tests/test-install.sh
 
 技能文件的 frontmatter 只用共通的 `name` 和 `description`；手动命令另加 Claude Code 的 `disable-model-invocation: true`，Codex 侧用 `agents/openai.yaml` 关闭隐式调用。`description` 是一行，短于 500 字。
 
+日常工作的六个命令、跨领域交接与来源缺失场景可用合成材料复测。[work 行为评测](evals/work/README.md)
+
 ## 限制
 
 - 安装脚本在 Linux 和 macOS 上用 `tests/test-install.sh` 测过，包括带空格的 `HOME`。测试把环境变量 `HOME` 指到一个空的诱饵目录，检查脚本只写 `--home` 指定的位置。
