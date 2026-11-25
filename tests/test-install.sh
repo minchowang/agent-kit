@@ -319,6 +319,22 @@ grep -q 'SUPERPOWERS_DISABLE_TELEMETRY' "$ROOT/extras.md" || fail "extras 没有
 grep -q 'uv tool install specify-cli' "$ROOT/extras.md" || fail "extras 没有写已核实的 spec-kit 命令"
 grep -q 'example-skills@anthropic-agent-skills' "$ROOT/extras.md" || fail "extras 没有写已核实的 webapp-testing 安装方式"
 grep -q '没有会执行这些安装命令的脚本' "$ROOT/extras.md" || fail "extras 应写明不会自动安装"
+[ -f "$ROOT/skills/dev/references/pstack.md" ] || fail "缺少 pstack 对照"
+grep -q 'principle-never-block-on-the-human' "$ROOT/shared/AGENTS.md" || fail "共享规则没有写明覆盖 pstack"
+grep -q '未加载 pstack' "$ROOT/skills/dev/references/pstack.md" || fail "对照没有写降级"
+grep -q '41e400932eca14f289e7db717a70455256b6d388' "$ROOT/extras.md" || fail "extras 没有钉 pstack 提交"
+grep -q '0.15.48' "$ROOT/extras.md" || fail "extras 没有钉 pstack 版本"
+grep -q '/add-plugin pstack' "$ROOT/extras.md" || fail "extras 没有写 Cursor 的 pstack 安装方式"
+grep -q 'pstack@cursor-plugins' "$ROOT/extras.md" || fail "extras 没有写 Claude Code 的 pstack 安装方式"
+grep -q '/reframe' "$ROOT/README.md" || fail "README 没有写 /reframe"
+grep -q '/sharpen' "$ROOT/README.md" || fail "README 没有写 /sharpen"
+grep -q 'references/pstack.md' "$ROOT/skills/dev/SKILL.md" || fail "dev 没有指向 pstack 对照"
+for item in dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-options dev-audit dev-retro dev-rca dev-runbook; do
+  grep -q 'pstack.md' "$ROOT/skills/$item/SKILL.md" || fail "$item 没有指向 pstack 对照"
+done
+grep -F -q 'Bash(gh pr merge *)' "$ROOT/templates/hooks/claude/settings.example.json" || fail "Claude 示例没有拒绝合并"
+grep -q 'gh", "pr", "merge"' "$ROOT/templates/hooks/codex/rules/default.rules" || fail "Codex 示例没有拒绝合并"
+grep -q '本脚本不安装它' "$ROOT/scripts/install.sh" || fail "安装脚本没有说明不安装 pstack"
 if grep -R -n -E 'uv tool install|plugin install|git clone' "$ROOT/scripts"; then
   fail "安装脚本不应自动拉取第三方内容"
 fi
@@ -756,6 +772,8 @@ expect_ok "$legacy_home" "$uninstall"
 [ ! -e "$legacy_home/.codex/skills/dev-options" ] || fail "卸载应删除旧路径上的 skill 链接"
 cmp -s "$legacy_home/.codex/skills/.system/keep" <(printf 'system-skill\n') || fail "卸载影响了 .system"
 ok "旧 Codex skills 路径只有显式参数才写，并且不碰 .system"
+
+bash "$ROOT/tests/test-auto-review.sh"
 
 fingerprint "$repo_phys" "$BASE/repo-after"
 assert_same_file "$BASE/repo-before" "$BASE/repo-after"

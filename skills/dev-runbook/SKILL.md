@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节和 `templates/WRITING.md`。手册默认写到总目录的 `runbooks/<名字>.md`，本机约定可以改位置。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节和 `templates/WRITING.md`。上游没有对应 skill，见 [pstack.md](../dev/references/pstack.md) 的「dev-runbook」。手册默认写到总目录的 `runbooks/<名字>.md`，本机约定可以改位置。
 
 1. 弄清用途和边界：什么时候用，什么时候不能用，执行前要确认的状态。
 2. 前置条件：权限、工具和版本、环境、要先通知的人。
@@ -37,3 +37,4 @@ disable-model-invocation: true
 3. 验证、出错时、回滚和找谁四部分。
 4. 试走结果：哪些步骤实际执行过，哪些只核对过，读者子任务卡在哪里、怎么改的。
 5. 手册路径和 doc-check 结果；一句「未执行生产操作」。
+6. 一句「上游没有对应 skill」。

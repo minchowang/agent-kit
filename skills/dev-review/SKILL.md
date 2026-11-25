@@ -21,7 +21,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md`、`SURVEY.md`、`index.md` 和待审任务。需要时读被审仓库根目录和改动目录里的 `AGENTS.md` 或 `CLAUDE.md`。只读代码，只写交付目录里的 `reviews/`、`progress.md` 和总目录的 `index.md`。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md`、`SURVEY.md`、`index.md` 和待审任务。上游做法见 [pstack.md](../dev/references/pstack.md) 的「dev-review」。会话里打得开的上游 skill 按原文做，不凭记忆复述，也不抄进交付文档。打不开就写「未加载 pstack：」加上 skill 名，继续下面的步骤。需要时读被审仓库根目录和改动目录里的 `AGENTS.md` 或 `CLAUDE.md`。只读代码，只写交付目录里的 `reviews/`、`progress.md` 和总目录的 `index.md`。
 
 1. 取评审对象：方案评审取 `DESIGN.md` 和 `diagrams/`；代码评审先 `git fetch`，再相对最新的 `origin/<目标分支>` 取完整 diff，不依赖开发时的自述。
 2. 派审查者：每个审查者是一个没看过实现过程的新子任务，只给它评审对象、DESIGN、验收标准、被审仓库的 `AGENTS.md` 或 `CLAUDE.md` 和 `REVIEW.md`（如果有）以及仓库的读权限，各自只看一个视角。单仓库的小改派 1 个，综合所有视角，这 1 个就交给另一个模型；跨仓库派 3 到 4 个，最多 4 个：
@@ -48,6 +48,10 @@ disable-model-invocation: true
 
 处理别人给的评审意见：列出所有未解决的讨论，给每条编号并写清要怎么改，问用户改哪几条；按 dev-build 修完，跑相关测试，再逐条回复改在了哪里。
 
+## 定时扫描
+
+交付过程中的评审仍用上面的步骤。仓库要按周期扫已经合进默认分支的代码时，用 [定时自动评审](../../templates/auto-review/README.md)。那次扫描不在当前对话里启动，也不代替这里的交叉评审。它只开 issue 评论，不改代码，不合并。标准仍是上面的三级和三层。单模型时写「未做跨模型审查」。没有方案时写「没有 DESIGN」。
+
 ## 可验证输出
 
 1. 评审对象和用到的 DESIGN、验收标准、REVIEW.md，缺了就写没有。
@@ -55,3 +59,4 @@ disable-model-invocation: true
 3. 核实后的问题清单，每条有位置、依据和级别；没有就明确写没有。
 4. 代码评审：每个 PR 的切片、依赖和能否单独合并或发布；接口核对结果；跨仓库收口结论和下游影响报告。
 5. `reviews/` 下的文件路径；必须改的去向。一句「未报告风格问题」。
+6. 用了哪些上游 skill，或「未加载 pstack：」加上 skill 名。

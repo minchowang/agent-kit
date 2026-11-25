@@ -1,0 +1,20 @@
+# 可选。复制到业务仓库的 .cursor/config/bugbot.yaml 后，只影响 Bugbot 的 PR 评审。
+# 它不能启动定时全仓扫描。autofix.mode 只能把仪表盘上的 Autofix 调低，不能从关闭调成打开。
+# 字段来自 Cursor Bugbot 文档，2026-11-25 核对：https://cursor.com/docs/bugbot
+version: 1
+
+triggers:
+  drafts: false
+  frequency: everyPush # everyPush | oncePerPr
+
+review:
+  effort: default # low | default | high | smart
+  smartPrompt: ""
+  incremental: true
+
+prSummary:
+  mode: comment # disabled | description | comment
+  riskScore: true
+
+autofix:
+  mode: disabled # disabled | newBranch | existingBranch

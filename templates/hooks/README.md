@@ -26,7 +26,11 @@
 
 `codex/hooks.example.json` 只注册 Stop。命令通过 `git rev-parse --show-toplevel` 找仓库，避免写死路径。项目级 `hooks.json` 要放在受信任的 `.codex/` 下才会加载。
 
-`codex/rules/default.rules` 只示范几条强推前缀。`prefix_rule` 必须从头匹配参数，所以 `git push origin --force` 不会被这些规则拦住。规则语言可能变化。
+`codex/rules/default.rules` 示范强推前缀，以及 `gh pr merge` 和 `origin pr merge`。这是合并停点的示例，不拦截任务分支上的普通 `git merge`。`prefix_rule` 必须从头匹配参数，所以 `git push origin --force` 不会被这些规则拦住。规则语言可能变化。
+
+Claude 的 `settings.example.json` 同样拒绝 `Bash(gh pr merge *)` 和 `Bash(origin pr merge *)`。写法核对过 2026-11-25 的权限文档：deny 先于 ask 和 allow，尾部空格加 `*` 也匹配不带参数的命令。生产发布命令随环境变化，不写进这份通用示例。
+
+Cursor 的示例只有 Stop hook。这次没有在 Cursor 里验证 `beforeShellExecution`，所以没有加拒绝合并的脚本。
 
 ## Cursor
 

@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `DESIGN.md`。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `DESIGN.md`。上游做法见 [pstack.md](../dev/references/pstack.md) 的「dev-plan」。会话里打得开的上游 skill 按原文做，不凭记忆复述，也不抄进交付文档。打不开就写「未加载 pstack：」加上 skill 名，继续下面的步骤。
 
 1. 前置：`progress.md` 里 DESIGN 是 `approved`，或一次做完时由负责人按 dev 一次做完流程的「方案」一步决定继续。否则停下，列出未决项。
 2. 切片：按能独立验证的业务结果拆。S1 是测试环境里最小能走通的一条真实链路，后续切片逐步补分支、异常和兼容场景。不要按前后端整批切开。每个切片写明用哪些验收样例判定完成。
@@ -36,3 +36,4 @@ disable-model-invocation: true
 3. 合入顺序，并说明它与 DESIGN 一致；不一致的地方写理由。
 4. 不确定的项目命令列成缺口，不编造。
 5. 一句「未改仓库代码」。
+6. 用了哪些上游 skill，或「未加载 pstack：」加上 skill 名。

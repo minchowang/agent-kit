@@ -24,7 +24,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`。只读代码和平台，只写交付目录里的 `DESIGN.md`、`diagrams/`、`contracts/` 和 `progress.md`；补摸底时写 `SURVEY.md`，定案时写 `PLAN.md` 的决策日志。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`。上游做法见 [pstack.md](../dev/references/pstack.md) 的「dev-design」。会话里打得开的上游 skill 按原文做，不凭记忆复述，也不抄进交付文档。打不开就写「未加载 pstack：」加上 skill 名，继续下面的步骤。只读代码和平台，只写交付目录里的 `DESIGN.md`、`diagrams/`、`contracts/` 和 `progress.md`；补摸底时写 `SURVEY.md`，定案时写 `PLAN.md` 的决策日志。
 
 1. 前置：`progress.md` 里 SURVEY 是 `ready`；没有就按 dev-explore 补够用的摸底。未回答的契约或范围问题按建议默认写，放进「待决策」。
 2. 先交大纲：列出用例，每个用例一句话加它经过的仓库，再列要画的图和全文共用的样本数据。分阶段时先给用户确认大纲再写全文；一次做完时不停。
@@ -45,3 +45,4 @@ disable-model-invocation: true
 5. 发到飞书时：每张图是画板，节点结构里没有图片节点；文档链接。
 6. 读者测试的问题和结果，或「未做读者测试」及原因；doc-check 的结果。
 7. 一句「未改仓库代码」。
+8. 用了哪些上游 skill，或「未加载 pstack：」加上 skill 名。

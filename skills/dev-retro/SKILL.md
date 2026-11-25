@@ -22,7 +22,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」一节和 `templates/WRITING.md`。文档默认写到总目录的 `retros/<日期>-<名字>.md`，本机约定可以改位置。
+开工前读 dev 的「交付目录」一节和 `templates/WRITING.md`。上游做法见 [pstack.md](../dev/references/pstack.md) 的「dev-retro」。`/reflect` 只有用户点名才跑，并且不改 pstack 的已安装文件。打不开就写「未加载 pstack：」加上 skill 名，继续下面的步骤。文档默认写到总目录的 `retros/<日期>-<名字>.md`，本机约定可以改位置。
 
 **事故复盘**（按 `templates/POSTMORTEM.md` 写）
 
@@ -55,3 +55,4 @@ disable-model-invocation: true
 3. 项目复盘：目标与结果逐项对照，差距有原因。
 4. 近期返工：慢的 PR、缺陷与返工、共因、预防建议；写了「未修改全局规则，也未安装 skill」；做了规则瘦身就列建议，没做写「本次未做瘦身」。
 5. 文档路径和 doc-check 结果；未验证的判断单独列出。
+6. 用了哪些上游 skill，或「未加载 pstack：」加上 skill 名。用户没点名 `/reflect` 就写「未跑 reflect」。

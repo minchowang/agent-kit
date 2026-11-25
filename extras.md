@@ -4,10 +4,30 @@
 
 引入之前先自己读它的 `SKILL.md` 和脚本，看有没有 hook、联网和遥测。固定到某一个版本或提交，不要总跟默认分支。同时启用的 skill 不要多到把上下文占满。
 
+## pstack
+
+<https://github.com/cursor/plugins/tree/main/pstack>，MIT，Copyright (c) 2026 Lauren Tan。作者 Lauren Tan（poteto）。
+
+这是 `/dev` 各阶段的单仓做法上游。本仓库只引用，不复制正文。分工、覆盖规则和 Codex 降级写在 `skills/dev/references/pstack.md`。共享规则里的合并、发布和关键业务决定优先于 principle-never-block-on-the-human、shipping 和 autopilot-full。
+
+2026-11-25 核对的版本是 `plugin.json` 的 `0.15.48`，所在 `main` 提交是 `41e400932eca14f289e7db717a70455256b6d388`。安装后固定在这次核对的版本，不要总跟默认分支。Claude Code 对第三方市场默认关闭自动更新。
+
+2026-11-25 从上游 README 读到的安装方式：
+
+- Cursor：在对话里运行 `/add-plugin pstack`
+- Claude Code：`/plugin marketplace add cursor/plugins`，然后 `/plugin install pstack@cursor-plugins`。命令带前缀，例如 `/pstack:poteto-mode`
+- Codex：上游没有安装入口。不要把 pstack 目录复制到 `~/.agents/skills`
+
+安装脚本不执行这些命令。更新前重新读 `plugin.json` 的版本和当时的提交，再改上面两处钉扎。
+
 优先用工具自带的命令，而不是再装一套相近的 skill：
 
 - Claude Code：`/code-review`、`/verify`、worktree（`/batch` 和 `WorktreeCreate` 会用到隔离工作区）。`/plan` 是计划模式，`/goal` 用来按条件继续做。
 - Codex：`/review`、`/plan`、`/goal`。
+
+## 定时自动评审
+
+模板在 `templates/auto-review/`。复制到业务仓库并填写配置后才运行。安装脚本不复制 workflow，也不写入密钥。PR 评审仍用各家官方能力，定时任务只出意见。
 
 ## superpowers
 

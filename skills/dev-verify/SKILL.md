@@ -20,7 +20,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md` 的验收标准和联调、`SURVEY.md`、`index.md` 和 `reviews/`。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`、`DESIGN.md` 的验收标准和联调、`SURVEY.md`、`index.md` 和 `reviews/`。上游做法见 [pstack.md](../dev/references/pstack.md) 的「dev-verify」。会话里打得开的上游 skill 按原文做，不凭记忆复述，也不抄进交付文档。打不开就写「未加载 pstack：」加上 skill 名，继续下面的步骤。
 
 每一条下结论前都按这个顺序走，缺一步就不能写通过。改写自 obra/superpowers 的 verification-before-completion，许可证 MIT：<https://github.com/obra/superpowers>
 
@@ -58,3 +58,4 @@ disable-model-invocation: true
 6. 失败与修复；没有就写没有。
 7. 未验证项；没有也要写「没有未验证项」。结论是通过、partial 或 blocked。
 8. 一句「未把未运行的检查写成通过」。
+9. 用了哪些上游 skill，或「未加载 pstack：」加上 skill 名。

@@ -12,6 +12,7 @@
   - 新命令按对象选前缀：面向代码和研发过程的用 `dev-`，包括只读的分析和报告；面向信息收集、沟通和汇报的用 `work-`。两边都要在 frontmatter 加 `disable-model-invocation: true`，并放一个 `agents/openai.yaml` 关闭 Codex 的隐式调用，再加进 `scripts/lib.sh` 的 `SKILL_NAMES`。
   - 不再新增会自动触发的入口。两边共用的规则写进 `shared/AGENTS.md`，共用的写法写进 `templates/WRITING.md`，不在各命令里复制。
   - 内部平台的命令、地址和默认值写进用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库。
+  - pstack 是单仓做法的上游，不 vendored。对照和覆盖写在 `skills/dev/references/pstack.md`，停点写在 `shared/AGENTS.md`。不要把上游正文抄进本仓库。
 - `templates/`：项目可以复制的摸底、方案、计划、交付和说明骨架。安装脚本默认不复制。
 - `templates/hooks/`：hook 示例。默认不安装，只有 `--hooks-into` 或用户自己复制时才进入项目。
 

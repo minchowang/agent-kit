@@ -133,6 +133,34 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 | `/dev-rca` | 排障 rca | 沿链路找首个异常点和根因，写排障报告 |
 | `/dev-runbook` | 手册 runbook | 把反复执行的操作写成运维手册 |
 
+### 和 pstack 分工
+
+pstack（Lauren Tan，MIT，<https://github.com/cursor/plugins/tree/main/pstack>）提供单仓做法。`/dev` 仍负责跨仓交付，现有命令名和「`/dev` 后面跟动作」不变。操作细则在 `skills/dev/references/pstack.md`。安装脚本不安装 pstack，装法在 `extras.md`。
+
+| 阶段 | 命令 | 上游 | 本仓库仍负责 |
+| --- | --- | --- | --- |
+| 开工前，还叫不出问题 | 用户自己跑 | `/reframe` | 只改写，不开工。没装就用 dev-explore 的逐个提问 |
+| 开工前，想把提示写深 | 用户自己跑 | `/sharpen` | 只改写，不开工。没点名不跑 |
+| 摸底 | `/dev-explore` | `/how`、`/why` | 仓库角色、实际版本、规模、`SURVEY.md` |
+| 方案 | `/dev-design` | `/architect` | `DESIGN.md`、接口约定、等人定案 |
+| 对比 | `/dev-options` | `/arena` | 三套取舍。选定前不改代码 |
+| 评审 | `/dev-review` | `/interrogate`、`/blast-radius` | 业务流切片、单仓、跨仓收口 |
+| 拆解 | `/dev-plan` | multi-phase-plan 的可验证切片 | `PLAN.md` 和合入顺序。不执行合入 |
+| 开发 | `/dev-build` | `/architect`、`/tdd` | 接口约定先行，任务分支 |
+| 联调 | `/dev-verify` | prove-it-works、`/create-verification-skill` | 测试环境按实际生效版本跑跨仓链路 |
+| 接着做 | `/dev` | `progress.md` | `/recall` 只补对话，不代替进度文件 |
+| 体检、排障、复盘、手册 | 同名命令 | `/why`、`/how`；复盘和手册无对应流程 | 报告和手册仍由这些命令写 |
+
+已经能写成验收样例就直接 `/dev`。Claude Code 里上游命令带 `pstack:` 前缀，例如 `/pstack:reframe`。Codex 没有 pstack 的官方安装入口，没装或读不到时写「未加载 pstack：」加上 skill 名，用上表右列的步骤。
+
+### 定时自动评审
+
+定时扫描看已经合进默认分支的代码，只把意见写进 issue 或自动化输出。它不改主干，也不代替 `/dev-review` 里这次交付的交叉评审。PR 仍用各家官方的 PR 评审：Claude 的 `/code-review`、Codex 的云端 code review、Cursor Bugbot。
+
+可复制的 workflow、提示词和配置在 `templates/auto-review/`。复制到业务仓库并填写目录、频率和密钥后才运行。安装脚本不复制这些文件。启用步骤、三家工具的降级和来源都写在该目录的 README。
+
+合并、生产发布、生产配置或数据，以及会改变业务结果又推不出的决定，以 `shared/AGENTS.md` 为准。上游的 principle-never-block-on-the-human、shipping、autopilot-full 不放宽这些停点。`/dev` 不调用 `/poteto-mode`，避免被路由进会自行合并的 playbook。
+
 ### 两种推进方式
 
 | 方式 | 怎么用 | 中间停不停 |
@@ -514,6 +542,7 @@ AGENTS.md                         维护本仓库，不安装
 CLAUDE.md                         导入上面的维护说明
 shared/AGENTS.md                  用户全局规则
 skills/dev/SKILL.md               总入口：一次做完、路由动作、恢复进度
+skills/dev/references/pstack.md   和 pstack 的分工、覆盖和降级
 skills/dev-explore/SKILL.md       摸底
 skills/dev-design/SKILL.md        技术方案
 skills/dev-review/SKILL.md        多 agent 交叉评审方案或代码
@@ -534,6 +563,7 @@ skills/work-oncall/SKILL.md       答疑和工单
 skills/work-data/SKILL.md         取数和指标分析
 templates/                        摸底、方案、计划、交付、复盘、排障、手册、汇报、整理、调研、写作与画图规范、短索引、接口约定、审查、自检、数据校验和对数 SQL
 templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样式表和骨架
+templates/auto-review/            定时评审模板。复制到业务仓库后才运行
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
 scripts/install.sh
@@ -545,6 +575,12 @@ tests/test-install.sh
 ```
 
 `templates/features.json` 不要靠删条目变成全绿。这个约束来自 Anthropic 的长任务实验：<https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents>
+
+## 指令体系
+
+命令名没改，也没有新增别名。`/dev` 和 `/work` 仍会自动触发，其余命令仍要手动点名。对照依据是 [AGENTS.md](https://agents.md/)、[Agent Skills 规范](https://agentskills.io/specification) 的渐进披露，以及 pstack 把细 skill 标成 `disable-model-invocation: true`。上游正文放在按需阅读的 `skills/dev/references/pstack.md`，共享规则只留停点。
+
+可选的 hook 示例会拒绝 `gh pr merge` 和 `origin pr merge`。默认安装不复制这些示例。这次没改的部分，包括不把 `/dev` 改成手动触发、不把拒绝合并放进默认安装，写在同一份引用的「指令体系」一节，留待另一次决定。
 
 ## 官方依据
 
@@ -563,6 +599,9 @@ tests/test-install.sh
 - Claude Code `--add-dir`：<https://code.claude.com/docs/en/cli-reference>、<https://code.claude.com/docs/en/large-codebases>
 - Claude Code hooks、权限、`/goal`、命令和最佳实践：<https://code.claude.com/docs/en/hooks>、<https://code.claude.com/docs/en/permissions>、<https://code.claude.com/docs/en/goal>、<https://code.claude.com/docs/en/commands>、<https://code.claude.com/docs/en/best-practices>
 - Cursor skills、rules、hooks：<https://cursor.com/docs/skills>、<https://cursor.com/docs/rules>、<https://cursor.com/docs/hooks>
+- AGENTS.md 开放格式：<https://agents.md/>
+- Agent Skills 规范：<https://agentskills.io/specification>
+- pstack 0.15.48，2026-11-25 核对的 `main` 提交 `41e400932eca14f289e7db717a70455256b6d388`：<https://github.com/cursor/plugins/tree/main/pstack>
 - ExecPlan 文章已归档，本仓库只保留里程碑、每步验收、决策日志和进度：<https://cookbook.openai.com/articles/codex_exec_plans>
 - 十条提示的来源：<https://x.com/Khazix0918/status/2122268349707219333>
 
@@ -579,4 +618,5 @@ tests/test-install.sh
 - spec-kit 除 Copilot 以外的 `--integration` 值没有逐个核实。`example-skills` 会装上一整组示例，没有看到只装 webapp-testing 的官方命令。superpowers 没有看到「只对当前仓库启用」的官方开关。
 - 上面的 X 帖是通过公开页面读的，不是通过本机的 X 接口。
 - dev 的七步流程只做了文本检查和安装测试，没有在真实的多仓库项目里完整跑过一次。
+- 没有在本环境安装或启动 pstack，所以没有观察 Cursor 或 Claude Code 是否加载了上游 skill。Codex 没有官方安装入口，这一点来自对上游仓库的检索，不是一次产品内实测。
 - 仓库里没有凭据、私人对话或某台机器专用的路径。公司内部的约定放在本机的 `~/.agents/agent-kit.local.md`，不进仓库。

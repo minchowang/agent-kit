@@ -1,0 +1,285 @@
+# 复制到业务仓库的 .github/workflows/ 后才会运行。
+# 本文件不放进 agent-kit 自己的 workflow。密钥只从 Actions secrets 读取。
+
+name: agent-kit auto review claude
+
+on:
+  schedule:
+    # 周一 02:00 UTC，约等于北京时间周一 10:00。公开仓库长期没有活动时，GitHub 会停掉 schedule。
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-kit-auto-review-claude
+  cancel-in-progress: false
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      ready: ${{ steps.select.outputs.ready }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 200
+
+      - name: Last successful scan
+        id: prev
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh run list --workflow "$GITHUB_WORKFLOW" --status success --limit 5 --json headSha,databaseId --jq ".[] | select(.databaseId != ${GITHUB_RUN_ID}) | .headSha" | head -n 1)
+          if [ -n "${sha:-}" ]; then
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select scope
+        id: select
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          SINCE_SHA: ${{ steps.prev.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 .github/auto-review/select-scope.py .github/auto-review/config.yml "$RUNNER_TEMP/scope"
+          if [ -f "$RUNNER_TEMP/scope/reason" ]; then
+            cat "$RUNNER_TEMP/scope/reason" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish scope
+        if: steps.select.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-review-scope
+          path: ${{ runner.temp }}/scope
+          if-no-files-found: error
+          retention-days: 7
+
+  review:
+    needs: scope
+    if: needs.scope.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      has_report: ${{ steps.save.outputs.has_report }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Download scope
+        uses: actions/download-artifact@v4
+        with:
+          name: auto-review-scope
+          path: ${{ runner.temp }}/scope
+
+      - name: Place scope
+        run: cp "$RUNNER_TEMP/scope/scope.md" auto-review-scope.md
+
+      - name: Check API key
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "未配置 ANTHROPIC_API_KEY，跳过模型。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build Claude args
+        if: steps.key.outputs.present == 'true'
+        id: args
+        run: |
+          set -euo pipefail
+          schema=$(python3 -c 'import json, pathlib; print(json.dumps(json.loads(pathlib.Path(".github/auto-review/report.schema.json").read_text(encoding="utf-8")), separators=(",", ":")))')
+          {
+            echo 'claude_args<<EOF'
+            echo '--max-turns 6'
+            echo '--allowedTools Read,Grep,Glob'
+            echo "--json-schema ${schema}"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Review
+        if: steps.key.outputs.present == 'true'
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          display_report: "false"
+          show_full_output: "false"
+          prompt: |
+            按 .github/auto-review/prompt.md 评审。
+            扫描范围在仓库根目录的 auto-review-scope.md。
+            只读。不要改文件，不要开 PR，不要合并，不要推送。
+            用简体中文把完整报告放进 structured output 的 report 字段。
+          claude_args: ${{ steps.args.outputs.claude_args }}
+
+      - name: Save report
+        if: steps.key.outputs.present == 'true'
+        id: save
+        env:
+          STRUCTURED: ${{ steps.claude.outputs.structured_output }}
+          REPORT_PATH: ${{ runner.temp }}/report.md
+        run: |
+          set -euo pipefail
+          python3 -c 'import json, os; from pathlib import Path; raw = os.environ.get("STRUCTURED") or ""; report = "";
+          data = json.loads(raw) if raw.strip() else {};
+          report = data.get("report") if isinstance(data, dict) else "";
+          Path(os.environ["REPORT_PATH"]).write_text(report or "", encoding="utf-8")'
+          if [ -s "$REPORT_PATH" ]; then
+            echo "has_report=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_report=false" >> "$GITHUB_OUTPUT"
+            echo "模型没有返回报告。" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Upload report
+        if: steps.save.outputs.has_report == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-review-report
+          path: ${{ runner.temp }}/report.md
+          if-no-files-found: error
+          retention-days: 7
+
+  post:
+    needs: review
+    if: needs.review.result == 'success' && needs.review.outputs.has_report == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Download scope
+        uses: actions/download-artifact@v4
+        with:
+          name: auto-review-scope
+          path: ${{ runner.temp }}/scope
+
+      - name: Download report
+        uses: actions/download-artifact@v4
+        with:
+          name: auto-review-report
+          path: ${{ runner.temp }}/report
+
+      - name: Read existing comments
+        id: lookup
+        uses: actions/github-script@v7
+        env:
+          PREVIOUS_PATH: ${{ runner.temp }}/previous.md
+        with:
+          script: |
+            const fs = require("fs");
+            const title = "agent-kit 定时评审";
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const issue = issues.find((item) => item.title === title);
+            let previous = "";
+            if (issue) {
+              core.setOutput("issue_number", String(issue.number));
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                per_page: 100,
+              });
+              previous = comments.map((item) => item.body || "").join("\n");
+            }
+            fs.writeFileSync(process.env.PREVIOUS_PATH, previous);
+
+      - name: Dedupe
+        id: dedupe
+        run: |
+          set -euo pipefail
+          set +e
+          python3 .github/auto-review/dedupe-report.py \
+            --report "$RUNNER_TEMP/report/report.md" \
+            --scope "$RUNNER_TEMP/scope/scope.md" \
+            --previous "$RUNNER_TEMP/previous.md" \
+            --out "$RUNNER_TEMP/body.md"
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
+            echo "post=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -eq 3 ]; then
+            echo "post=false" >> "$GITHUB_OUTPUT"
+            echo "同一范围已经评论过。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            exit "$code"
+          fi
+
+      - name: Comment on the tracking issue
+        if: steps.dedupe.outputs.post == 'true'
+        uses: actions/github-script@v7
+        env:
+          BODY_PATH: ${{ runner.temp }}/body.md
+          ISSUE_NUMBER: ${{ steps.lookup.outputs.issue_number }}
+        with:
+          script: |
+            const fs = require("fs");
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const title = "agent-kit 定时评审";
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: "auto-review",
+                color: "5319e7",
+                description: "Scheduled review notes from agent-kit",
+              });
+            } catch (error) {
+              if (error.status !== 422) {
+                throw error;
+              }
+            }
+            let number = process.env.ISSUE_NUMBER;
+            if (!number) {
+              const created = await github.rest.issues.create({
+                owner,
+                repo,
+                title,
+                body: "这个 issue 收集定时评审意见。停用：在 Actions 页面关掉这个 workflow，或把 .github/auto-review/config.yml 的 enabled 设为 false。\n",
+                labels: ["auto-review"],
+              });
+              number = String(created.data.number);
+            }
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: Number(number),
+              body: fs.readFileSync(process.env.BODY_PATH, "utf8"),
+            });

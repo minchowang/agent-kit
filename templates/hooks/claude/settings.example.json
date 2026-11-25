@@ -3,7 +3,9 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(./secrets/**)"
+      "Read(./secrets/**)",
+      "Bash(gh pr merge *)",
+      "Bash(origin pr merge *)"
     ]
   },
   "hooks": {

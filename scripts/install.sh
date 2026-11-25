@@ -878,6 +878,8 @@ write_manifest
 apply_hooks
 
 info "完成。规则正文跟着仓库走，更新内容时在仓库里执行 git pull。增加或改名 skill 后要重新运行本脚本。"
+info "pstack 是可选上游，本脚本不安装它。装法和版本钉在 extras.md。没装时 /dev 用自带步骤。"
+info "定时评审模板在 templates/auto-review/。本脚本不复制 workflow，也不写入密钥。"
 if [ "$DO_LEGACY" -eq 1 ]; then
   warn "已额外链接到 $LEGACY_SKILLS。当前 Codex 同时扫描这里和 $CODEX_SKILLS，同名 skill 可能出现两次。"
 fi

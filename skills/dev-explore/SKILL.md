@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 步骤
 
-开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`。
+开工前读 dev 的「交付目录」和「证据与对外动作」两节，以及 `templates/WRITING.md`。上游做法见 [pstack.md](../dev/references/pstack.md) 的「dev-explore」。会话里打得开的上游 skill 按原文做，不凭记忆复述，也不抄进交付文档。打不开就写「未加载 pstack：」加上 skill 名，继续下面的步骤。
 
 1. 只用读操作：列目录、读文件和文档、`git log`、`git remote -v`，读部署平台、配置中心、日志和监控。不改仓库文件，不安装依赖，不启动会写数据的服务，不提交。只写交付目录里的 `SURVEY.md`、`progress.md` 和总目录的 `index.md`。
 2. 定锚点：需求本身还说不清时，先写一句当前理解和把握程度，然后一次只问一个问题，每个问题附上自己的猜测，直到能写出验收样例。这个做法改写自 addyosmani/agent-skills 的 interview-me，许可证 MIT：<https://github.com/addyosmani/agent-skills>
@@ -47,3 +47,4 @@ disable-model-invocation: true
 6. 交给用户的问题和建议默认；没有就写「没有阻塞问题」。
 7. 建议范围、验收样例和结论。
 8. 一句「未修改文件」，并列出写了的 `SURVEY.md` 和 `index.md` 路径，说明仓库源码没有改。
+9. 用了哪些上游 skill，或「未加载 pstack：」加上 skill 名。
