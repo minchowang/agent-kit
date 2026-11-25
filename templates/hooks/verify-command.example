@@ -4,4 +4,4 @@
 # 交付文档检查示例：结束前检查最近两小时改过的 DESIGN。
 # 和项目测试一起跑时用 && 连接，例如：
 # make test && python3 /path/to/agent-kit/scripts/doc-check.py --recent 120 /path/to/总目录/deliveries
-# 用绝对路径。路径不存在时 doc-check 只提示并按通过处理。
+# 使用已存在的绝对路径。时间范围内没有 DESIGN 时报告检查了 0 个文件。

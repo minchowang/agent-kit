@@ -11,6 +11,7 @@
   - work 管收集、整理和起草信息的日常工作：work-report、work-digest、work-research、work-watch、work-oncall、work-data。
   - 新命令按对象选前缀：面向代码和研发过程的用 `dev-`，包括只读的分析和报告；面向信息收集、沟通和汇报的用 `work-`。两边都要在 frontmatter 加 `disable-model-invocation: true`，并放一个 `agents/openai.yaml` 关闭 Codex 的隐式调用，再加进 `scripts/lib.sh` 的 `SKILL_NAMES`。
   - 不再新增会自动触发的入口。两边共用的规则写进 `shared/AGENTS.md`，共用的写法写进 `templates/WRITING.md`，不在各命令里复制。
+  - 业务与平台的交接约定在 `shared/business-context.md`。平台特有的格式、检查和公开 CLI 用法放在 `platforms/<平台>/`，只有发布到该平台时才读。
   - 内部平台的命令、地址和默认值写进用户本机的 `~/.agents/agent-kit.local.md`，不进本仓库。
   - 外部 skill 的做法改写进对应步骤，就地注明出处，不在运行时链接、下载或调用对方。上游 pstack 的来源、提交、每个文件的 blob 和改写位置登记在 `UPSTREAM.md`，许可全文在 `third_party/`。对照上游只用 `scripts/upstream-diff.py`，它只打印报告。
 - `templates/`：项目可以复制的技术方案、复盘、排障、手册、汇报和说明骨架。安装脚本默认不复制。
@@ -40,7 +41,7 @@
 - 旧的 `plan` 链接只在能证明是本工具管理的符号链接时移除。用户自己的同名目录、文件或链接保持不动。
 - 卸载只删除本工具记录过的链接和标记块。`--hooks-into` 复制进项目的示例不写入卸载清单。
 - 测试使用临时 `HOME`，包括带空格的路径。不要把脚本装进真实的用户主目录。
-- 用户文档保持简体中文。
+- 用户文档保持简体中文。README 按首次使用写当前入口和用法，改名时同步修正菜单、示例和目录树。
 - 改名或合并 skill 时，把旧名字加进 `scripts/lib.sh` 的 `RETIRED_SKILL_NAMES`，让升级时移除本工具管理的旧链接。
 
 小改动直接做，并跑 `./tests/test-install.sh`。这个测试不得写入运行者的真实主目录。

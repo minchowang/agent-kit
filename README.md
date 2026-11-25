@@ -1,6 +1,6 @@
 # agent-kit
 
-先写清可观察的完成标准，再让 agent 对着它验证。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `dev` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、方案评审、拆解、开发、代码评审、联调七步一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
+先写清可观察的完成标准，再让 agent 对着它验证。汇报、调研和巡检由 `work` 处理。范围外的问题只列出来。没跑过的检查写成未验证。跨仓库的业务需求由 `dev` 负责：可以一句话交给它做到首次验收，也可以按摸底、方案、方案评审、拆解、开发、代码评审、联调七步一步步把关。同一套用法给 Codex、Claude Code，以及会读 `AGENTS.md` 和 `SKILL.md` 的 Cursor。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
@@ -12,7 +12,7 @@ cd agent-kit
 ./scripts/install.sh
 ```
 
-更新：
+在仓库目录里更新工具：
 
 ```bash
 git pull
@@ -20,18 +20,6 @@ git pull
 ```
 
 只改规则或 skill 的文字时，`git pull` 就够，链接指向仓库文件。增加或改名 skill 之后要再跑一次安装脚本。目标已经正确时，它不会改文件。
-
-从旧版本升级时，旧命令对应如下。重新运行安装脚本会移除本工具管理的旧链接，用户自己的同名内容保留。
-
-| 旧命令 | 现在用 |
-| --- | --- |
-| `deliver` | `dev` |
-| `deliver-recon`、`recon` | `dev-explore` |
-| 其余 `deliver-*` | 同名的 `dev-*` |
-| `spec`、`review-spec`、`check-spec` | `dev-design`、`dev-review`、`dev-verify` |
-| `options`、`cross`、`redteam` | `dev-options` |
-| `history`、`handover` | `dev-audit` |
-| `retro` | `dev-retro` |
 
 确认 Codex、Claude Code 和 Cursor 能看到同一套内容：
 
@@ -44,7 +32,7 @@ ls -l "$HOME/.claude/skills"
 
 前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex 读 `$HOME/.agents/skills`。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。Cursor 也会读 `$HOME/.agents/skills`，本地一般不必再加 `--cursor-skills`。
 
-在工具里再确认一次：Claude Code 输入 `/dev` 应列出 `dev` 和十一个 `dev-*` 命令；Codex 运行 `/skills` 应能看到同样的名字。Cursor 在 Agent 的 skills 列表里看同名条目。本环境没有启动这三个产品，所以上面是按文档核对路径，不是一次实测加载。
+在 Claude Code 的命令菜单里查找 `/dev` 和 `/work`，在 Codex 的 `/skills` 或 Cursor 的 Agent skills 列表里核对同名条目。
 
 卸载：
 
@@ -101,6 +89,18 @@ find ~/.agents/skills ~/.claude/skills ~/.codex/skills -maxdepth 1 -type l ! -ex
 
 Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
+## 通用流程怎样接入业务和平台
+
+| 层级 | 职责 |
+| --- | --- |
+| 通用层（本仓库） | 按交付结果选入口。研发交付用 `dev`，整理信息和起草回复用 `work`。只查一个平台对象时直接查询。 |
+| 业务层 | 各团队维护可版本化的 skill，写明适用对象、业务口径、所需平台能力和验收样例。同一任务可以用多个业务 skill。 |
+| 平台层 | 用公司 CLI 或 API 读取和操作外部系统，返回对象、环境、观测时间、结果和证据位置。权限不足或查询失败时返回原因。 |
+
+例如，「把预计送达时间的联调进展写进本周研发周报，说明配送接口和下单页各验证到了哪一步」由 `work-report` 处理。配送业务 skill 判断指定地址能否算出时间，结算页业务 skill 判断同一测试订单是否展示该值。
+
+平台工具读两边的部署版本、接口结果和页面记录。如果只拿到接口结果，草稿就写「配送接口已返回预计时间，页面展示待验证」，附上测试单链接。要改页面并跑通整条链路时，由 `dev` 沿用这份证据继续。接入新业务时参考[业务与平台接入约定](shared/business-context.md)。
+
 ## 研发交付：dev
 
 当前会话就是这次交付的负责人：自己找仓库，按需开 worktree，改接口时先更新约定，再改提供方和调用方。用户不用按仓库开会话，也不用在会话之间传上下文。
@@ -117,7 +117,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 | --- | --- | --- | --- | --- |
 | `/dev` | 交付、接着做、进度 | 一次做完，或从 `DESIGN.md` 的「开发进展」恢复 | 全部 | 首次人工验收前 |
 | `/dev-explore` | 摸底 explore | 只读查清真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只联调 | `DESIGN.md` 的背景和目标，更新 `index.md` | 建议范围、验收样例、集中问题 |
-| `/dev-design` | 方案 design | 先交大纲；总览图交代全貌，每个场景配时序图、使用示例和分支与异常，再按调用顺序一个仓库一节讲改动，每节给接口示例和关键代码；发飞书时图写成画板 | `DESIGN.md` 的方案各节和 `diagrams/` | 建议评审方案 |
+| `/dev-design` | 方案 design | 先交大纲；总览图交代全貌，每个场景配时序图、使用示例和分支与异常，再按调用顺序一个仓库一节讲改动，每节给接口示例和关键代码 | `DESIGN.md` 的方案各节和 `diagrams/` | 建议评审方案 |
 | `/dev-review` | 评审 review | 多 agent 交叉预审方案或代码，至少一个视角交给另一个模型，逐条核实后分级；也审远端 MR、处理评审意见 | `reviews/`，代码评审包括仓库层和跨仓库收口 | 必须改的退回；方案评审后等你定案 |
 | `/dev-plan` | 拆解 plan | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | `DESIGN.md` 的上线与兼容和开发进展 | 等你确认拆解 |
 | `/dev-build` | 开发 build | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 各仓库的提交 | 待评审 |
@@ -144,13 +144,13 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 ### 多 agent 交叉评审
 
-`/dev-review` 是人工评审之前的 AI 预审，不替代人。审查者是没看过实现过程的新上下文，至少一个视角交给另一个模型；每条问题要有一次运行能证明，复现不了的删掉。结果分成必须改、建议改、不采纳，写进 `reviews/`，默认只走一轮。细节见 `skills/dev-review/SKILL.md`。
+`/dev-review` 在人工评审前检查方案或代码。审查者使用新上下文，至少一个视角交给另一个模型；无法独立审查时标明。已证实的缺陷附依据，按影响分级。有具体触发条件但缺环境的风险写清验证办法，交给联调复核。交付内的评审结果写进 `reviews/`，默认一轮。
 
 审远端 MR 时分两种：MR 出现在某个交付目录的「开发进展」里，算自己的，对照那份 `DESIGN.md` 审；其余算别人的，先写一份设计还原（意图、改动清单、时序图、按业务主要路径走一遍），再评设计和代码，业务上下文来自你点名或本机约定里登记的业务 skill。例如：
 
 ```text
-/dev-review 代码 https://code.byted.org/<仓库>/merge_requests/<编号>
-/dev-review 代码 https://code.byted.org/<仓库>/merge_requests/<编号> 结合 long-sequence-build
+/dev-review 代码 https://github.com/<组织>/<仓库>/pull/<编号>
+/dev-review 代码 https://github.com/<组织>/<仓库>/pull/<编号> 结合本机登记的配送业务 skill
 ```
 
 ### 交付目录
@@ -182,7 +182,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 - 仓库位置：~/code/<repo>，没有就克隆到这里；已有仓库只读，不自动 pull
 - 分支命名：<前缀>/<slug>-T0N，建好 worktree 后用 <台账脚本> 登记
 - 实际运行的版本和配置：从 <部署平台> 和 <配置中心> 读
-- <某类专项链路> 交给 <专项 skill>，结论写回交付目录
+- 业务 skill：按订单服务和配送服务分别登记各自的 skill 名称或路径。平台适配器登记可调用的能力和默认测试环境。
 ```
 
 没有这个文件时，用上面「交付目录」的默认值。
@@ -199,7 +199,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 ### 文档写法和检查
 
-`DESIGN.md` 按 `templates/WRITING.md` 写，交付前跑检查，非零退出就改到通过。它查写法、章节结构、时序图和各仓库改动的接口是否一致、图的样式；装了 autocorrect 和 mmdc 时还查中英文排版和 Mermaid 语法。
+`DESIGN.md` 按 `templates/WRITING.md` 写，交付前跑检查，非零退出就改到通过。显式传入的文件缺失会报错；扫目录或按时间过滤时会报告实际检查的文件数。它查写法、章节结构、时序图和各仓库改动的接口是否一致、图的样式；装了 autocorrect 和 mmdc 时还查中英文排版和 Mermaid 语法。
 
 ```bash
 python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
@@ -230,14 +230,6 @@ agent-kit
 ├── dev  ─ dev-explore … dev-runbook    改仓库、交付目录和数据
 └── work ─ work-report … work-data    只读信息，产出汇报、回复和草稿
 ```
-
-| 层级 | 职责 |
-| --- | --- |
-| 平台层 | 通过已配置的工具读取或操作外部系统，返回对象、版本和执行结果。 |
-| 通用层（本仓库） | 按要交付的结果选入口。跨仓开发和联调用 `dev`，取数、整理信息和写汇报用 `work`。 |
-| 业务层 | 由各业务自行维护模块、术语、诊断步骤和验收条件，供单项诊断或跨仓交付使用。 |
-
-例如，只查一次构建状态可以直接用平台工具。要根据这次构建判断某项业务是否恢复，沿用业务 Skill 的验收条件。要写周报，`work` 引用已有结论和证据。具体工具、地址和默认值写在本机的 `~/.agents/agent-kit.local.md`。
 
 | 命令 | 动作 | 做什么 |
 | --- | --- | --- |
@@ -318,7 +310,7 @@ agent-kit
 /dev 下单页要显示预计送达时间。配送服务已经能算，你自己找要改的仓库，跑通给我看。
 ```
 
-它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定，理由值得留的写进「备选方案」，然后按上面的顺序推进，写出同一份 `DESIGN.md`，在首次人工验收前停下。之后再要改退款规则，那是另一次范围。
+它会先给一段回执，把「超时显示什么」这类会改变业务结果的问题一次问完，其余自己定，理由值得留的写进「备选方案」，然后按上面的顺序推进，写出同一份 `DESIGN.md`，在首次人工验收前停下。
 
 ## 单仓库的复杂任务
 
@@ -443,11 +435,11 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 
 非空的 `AGENTS.override.md` 会让 Codex 忽略全局 `AGENTS.md`。安装脚本只警告，不改它。项目说明从仓库根走到当前目录，默认合并上限是 `project_doc_max_bytes`，文档写的默认值是 32 KiB。
 
-当前 Codex 仍会扫描 `$CODEX_HOME/skills`。默认不往那里放链接。很旧的版本才加 `--legacy-codex-skills`。升级时，若旧的 `plan` 链接能证明是本工具管理的，脚本会去掉它，避免挡住计划模式。用户自己的 `plan` 目录或链接保留。
+Codex 的全局 skill 默认安装在 `~/.agents/skills`。
 
 ## 安装脚本还做什么
 
-脚本支持 macOS 和 Linux 的 bash，尊重 `HOME`，路径里可以有空格。默认先检查全部目标，有冲突就一条都不改，包括本该移除的旧 `plan` 链接。不会使用 `ln -sfn` 或 `ln -sf`。
+脚本支持 macOS 和 Linux 的 bash，尊重 `HOME`，路径里可以有空格。默认先检查全部目标，有冲突就一条都不改。不会使用 `ln -sfn` 或 `ln -sf`。
 
 | 命令 | 作用 |
 | --- | --- |
@@ -456,7 +448,6 @@ Claude Code 也可以用自带的 `/goal`，不必为了循环再装 hook。格�
 | `./scripts/install.sh --backup-and-link` | 移走已有的 `AGENTS.md`、同名 skill，或符号链接形式的 `CLAUDE.md`，再建立链接 |
 | `./scripts/install.sh --import-into-existing` | 备份已有的普通文件 `CLAUDE.md`，再追加导入块 |
 | `./scripts/install.sh --relink` | 链接指向另一份带本工具标记的内容时，改指当前仓库 |
-| `./scripts/install.sh --legacy-codex-skills` | 额外链接到 `$CODEX_HOME/skills` |
 | `./scripts/install.sh --cursor-skills` | 额外链接到 `$HOME/.cursor/skills` |
 | `./scripts/install.sh --hooks-into DIR` | 把 hook 示例复制进已存在的项目目录 |
 | `./scripts/install.sh --home DIR` | 安装到别的主目录。目录必须已经存在 |
@@ -501,6 +492,7 @@ UPSTREAM.md                       改写进本仓库的上游做法：来源、�
 third_party/pstack/LICENSE        上游 pstack 的许可全文
 scripts/install.sh
 scripts/uninstall.sh
+platforms/feishu/                  飞书画板的发布和检查
 scripts/doc-check.py              交付文档检查
 scripts/change-check.py           不兼容变更和参数变化检查
 scripts/render-diagram.py         按统一样式出图
@@ -521,19 +513,19 @@ tests/test-install.sh
 - Codex CLI 的 `--cd` 和 `--add-dir`：<https://developers.openai.com/codex/cli/reference>
 - Codex `writable_roots`：<https://developers.openai.com/codex/config-reference>
 - Codex hooks、rules、子 agent、斜杠命令和最佳实践：<https://developers.openai.com/codex/hooks>、<https://developers.openai.com/codex/rules>、<https://developers.openai.com/codex/subagents>、<https://developers.openai.com/codex/cli/slash-commands>、<https://developers.openai.com/codex/learn/best-practices>
-- 仍扫描 `$CODEX_HOME/skills` 的加载器：<https://github.com/openai/codex/blob/main/codex-rs/core-skills/src/loader.rs>
+- Codex 的技能目录发现规则：<https://github.com/openai/codex/blob/main/codex-rs/core-skills/src/loader.rs>
 - Claude Code 的 `CLAUDE.md` 和 `@` 导入：<https://code.claude.com/docs/en/claude-md>
 - Claude Code 目录：<https://code.claude.com/docs/en/claude-directory>
 - Claude Code skills：<https://code.claude.com/docs/en/skills>
 - Claude Code `--add-dir`：<https://code.claude.com/docs/en/cli-reference>、<https://code.claude.com/docs/en/large-codebases>
 - Claude Code hooks、权限、`/goal`、命令和最佳实践：<https://code.claude.com/docs/en/hooks>、<https://code.claude.com/docs/en/permissions>、<https://code.claude.com/docs/en/goal>、<https://code.claude.com/docs/en/commands>、<https://code.claude.com/docs/en/best-practices>
 - Cursor skills、rules、hooks：<https://cursor.com/docs/skills>、<https://cursor.com/docs/rules>、<https://cursor.com/docs/hooks>
-- ExecPlan 文章已归档，本仓库只保留切片验收和开发进展：<https://cookbook.openai.com/articles/codex_exec_plans>
+- 长任务的切片验收和开发进展记录：<https://cookbook.openai.com/articles/codex_exec_plans>
 - 十条提示的来源：<https://x.com/Khazix0918/status/2122268349707219333>
 
 技能文件的 frontmatter 只用共通的 `name` 和 `description`；手动命令另加 Claude Code 的 `disable-model-invocation: true`，Codex 侧用 `agents/openai.yaml` 关闭隐式调用。`description` 是一行，短于 500 字。
 
-日常工作的六个命令、跨领域交接与来源缺失场景可用合成材料复测。[work 行为评测](evals/work/README.md)
+可以用合成材料复测日常工作的六个命令、跨领域交接与来源缺失，也可以从自然语言请求检查[三层协作与巡检恢复](evals/workflows.md)。[work 行为评测](evals/work/README.md)
 
 ## 限制
 

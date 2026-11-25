@@ -107,7 +107,7 @@ expect_code() {
 stage_repo() {
   local dest=$1
   mkdir -p "$dest"
-  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
+  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/platforms" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
   chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh"
 }
 
@@ -300,7 +300,15 @@ grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作�
 last_dir="$BASE/doc-check last"
 mkdir -p "$last_dir/.last"
 cp "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" "$last_dir/.last/DESIGN.md"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$last_dir" "$BASE/no such dir" >/dev/null 2>&1 || fail "doc-check 应跳过 .last 和不存在的路径"
+python3 "$ROOT/scripts/doc-check.py" --no-external "$last_dir" > "$BASE/scan.out" || fail "空目录扫描应成功"
+grep -q '检查了 0 个文件' "$BASE/scan.out" || fail "应说明跳过 .last 后的文件数"
+if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/clean.md" "$BASE/missing/DESIGN.md" > "$BASE/missing.out" 2>&1; then
+  fail "显式指定的文件缺失时，其他目标正常也不能通过"
+fi
+grep -Fq "$BASE/missing/DESIGN.md" "$BASE/missing.out" || fail "应列出缺失的输入"
+touch -t 200001010000 "$BASE/terms.md"
+python3 "$ROOT/scripts/doc-check.py" --recent 1 "$BASE/terms.md" > "$BASE/scan.out" || fail "时间范围内没有文件时应成功"
+grep -q '检查了 0 个文件' "$BASE/scan.out" || fail "按时间过滤后应报告零命中"
 python3 "$ROOT/scripts/doc-check.py" --help >/dev/null || fail "doc-check --help 应正常退出"
 for item in mermaid.json style.css skeleton.svg; do
   [ -f "$ROOT/templates/diagrams/$item" ] || fail "缺少统一图样式 $item"
@@ -318,6 +326,13 @@ python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' "$r
 if python3 "$ROOT/scripts/render-diagram.py" "$render_dir/missing.svg" >/dev/null 2>&1; then
   fail "render-diagram 对不存在的文件应返回非零"
 fi
+puml="$BASE/font.puml"
+printf '@startuml\nskinparam defaultFontName Sans\n@enduml\n' > "$puml"
+python3 "$ROOT/scripts/doc-check.py" --no-external "$puml" >/dev/null || fail "本地图应能指定字体"
+if bash "$ROOT/platforms/feishu/check-plantuml.sh" "$puml" >/dev/null; then
+  fail "发布飞书画板前应指出不支持的字体设置"
+fi
+bash "$ROOT/platforms/feishu/check-plantuml.sh" "$ROOT/tests/fixtures/doc-check/design-ok/diagrams/retry.puml" || fail "可发布的 PlantUML 应通过"
 ok "统一图样式"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
 
@@ -330,8 +345,22 @@ printf 'syntax = "proto3";\nmessage Order {\n  int64 id = 1;\n  string name = 2;
 printf 'CREATE TABLE dw.orders (\n  order_id BIGINT,\n  note STRING\n) PARTITIONED BY (dt STRING);\n' > "$cc_repo/t.sql"
 printf 'client:\n  timeout_ms: 5000\n' > "$cc_repo/conf.yaml"
 printf 'def f(a,b):\n    return a+b\n' > "$cc_repo/fmt.py"
+cat > "$cc_repo/state.proto" <<'PROTO'
+syntax = "proto3";
+message Delivery {
+  enum State { UNKNOWN = 0; READY = 1; }
+}
+PROTO
 cc_git add -A
 cc_git commit -qm base
+sed 's/READY = 1/READY = 2/' "$cc_repo/state.proto" > "$BASE/renumber.proto"
+cat "$BASE/renumber.proto" > "$cc_repo/state.proto"
+if python3 "$ROOT/scripts/change-check.py" --repo "$cc_repo" --base main > "$BASE/enum.out" 2>&1; then
+  fail "枚举改号应报不兼容"
+fi
+grep -Fq 'Delivery.State.READY 的编号 1 → 2' "$BASE/enum.out" || fail "应指出枚举名和前后编号"
+cc_git show HEAD:state.proto | sed 's/READY = 1;/READY = 1; SENT = 2;/' > "$cc_repo/state.proto"
+python3 "$ROOT/scripts/change-check.py" --repo "$cc_repo" --base main >/dev/null || fail "新增枚举值应通过"
 printf '{"dependencies": {"axios": "^1.7.0", "lodash": "^4.18.0"}}\n' > "$cc_repo/package.json"
 printf 'syntax = "proto3";\nmessage Order {\n  int64 id = 1;\n}\n' > "$cc_repo/api.proto"
 printf 'CREATE TABLE dw.orders (\n  order_id BIGINT\n) PARTITIONED BY (dt STRING, hr STRING);\n' > "$cc_repo/t.sql"
@@ -376,6 +405,7 @@ for url in \
 do
   grep -F -q "$url" "$ROOT/README.md" || fail "README 缺少 $url"
 done
+python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/README.md" >/dev/null || fail "README 应通过写法检查"
 ok "文档覆盖十条和官方来源"
 
 "$ROOT/scripts/install.sh" --help >/dev/null

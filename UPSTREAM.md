@@ -27,7 +27,8 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 | --- | --- | --- |
 | `pstack/skills/how/SKILL.md` | `dbddbecf2a911a5216c3a611f20bf95db809a938` | dev-explore 第 4 步：现状写给没接触过的资深工程师 |
 | `pstack/skills/why/SKILL.md` | `99397830ddc11c8d7118272a4a3b2e59c8803891` | dev-explore 第 4 步：从提交和 PR 记录回答为什么 |
-| `pstack/skills/reframe/SKILL.md` | `57a219851a939cfb1ee46ed74b20a5196a983539` | dev-explore 第 11 步：业界叫法和核实过的先例、没提但该关心的；DESIGN「背景」的业界叫法表和「备选方案」对照先例 |
+| `pstack/skills/reframe/SKILL.md` | `57a219851a939cfb1ee46ed74b20a5196a983539` | dev-explore 第 11 步：从本地问题出发核实一手先例，说明可借用的做法和失效条件；dev-options 第 7 步从相邻领域的原始材料核实做法 |
+| `pstack/skills/poteto-mode/playbooks/prototype.md` | `18bedc7e9249d180f9198d5b4b13e3817d41d281` | dev-explore 第 11 步：设计方向开放时找先例，方向明确时跳过 |
 
 ### 方案和技术文档
 
@@ -48,7 +49,7 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 
 | 上游文件 | blob | 改写进了 |
 | --- | --- | --- |
-| `pstack/skills/interrogate/SKILL.md` | `169f5b478f4cb53a4c5ab6046576034b4b07cfe8` | dev-review 第 7 步：问题要有一次运行能证明 |
+| `pstack/skills/interrogate/SKILL.md` | `169f5b478f4cb53a4c5ab6046576034b4b07cfe8` | dev-review 第 7 步：以运行复核问题；缺少条件的具体风险交给联调取证 |
 | `pstack/skills/blast-radius/SKILL.md` | `1f5c95140597b8aa42fadf165e1aa0bca01639ff` | dev-review 第 5 步：找出安全依赖的那个事实并证明；dev「证据与对外动作」的五级证据 |
 
 ### 拆解
@@ -102,7 +103,7 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 | in-your-own-words、figure-it-out | dev-explore 第 2 步和一次做完的回执已经覆盖 |
 | recall、reflect、show-me-your-work、automate-me | 依赖 Cursor 的对话记录；进度以 `DESIGN.md` 文末的「开发进展」为准 |
 | statechart、typescript-best-practices、benchmark-checklist、形式化验证和 maintain 系列、make-bot-ui、ketchup、teach、bro | 和具体技术栈或单一场景绑定，用到时你自己点名装 |
-| 其余 playbook：bug-fix、feature、investigation、refactoring、perf-issue、prototype、runtime-forensics 等 | 流程由 dev 各命令承担，其中的原则已按上面各节吸收 |
+| 其余 playbook：bug-fix、feature、investigation、refactoring、perf-issue、runtime-forensics 等 | 流程由 dev 各命令承担，其中的原则已按上面各节吸收 |
 
 ## 怎么对照上游
 

@@ -3,7 +3,7 @@
 
 用法：python3 scripts/change-check.py [--repo 目录] [--base 分支] [--note PR描述文件]
 对比 base 与当前工作区（含未提交的改动，不含未跟踪的文件）。base 默认依次取 origin/HEAD、main、master。
-不兼容变更：依赖大版本升级、proto 和 thrift 删字段或改类型、删接口方法、表删列或改列类型、改分区。
+不兼容变更：依赖大版本升级、proto 和 thrift 删字段或改类型、删接口方法、proto 枚举改号、表删列或改列类型、改分区。
 说明里写了「不兼容变更」或「breaking」才算已说明，来源是 --note 文件和 base 之后的提交说明。
 """
 import json
@@ -170,18 +170,28 @@ def walk_blocks(text, kinds):
             stack.pop()
 
 
+def proto_statements(text):
+    """按声明切行，让嵌套定义、紧凑写法和跨行声明经过同一套检查。"""
+    # 字符串和注释内的分号、花括号不参与声明分隔。
+    text = re.sub(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""",
+                  " ", text, flags=re.S)
+    return re.sub(r"([{};])", r"\1\n", " ".join(text.split()))
+
+
 def proto_schema(text):
     fields, enums, methods = {}, {}, set()
-    for path, kind, line in walk_blocks(text, "message|enum|service|oneof"):
+    for path, kind, line in walk_blocks(proto_statements(text), "message|enum|service|oneof"):
         if kind == "message":
             for part in line.split(";"):
                 m = re.match(r"^\s*(optional|required|repeated)?\s*([\w.]+(?:\s*<.*>)?)\s+(\w+)\s*=\s*(\d+)", part)
                 if m:
                     fields[(path, m.group(4))] = (m.group(1) or "", re.sub(r"\s+", "", m.group(2)), m.group(3))
         elif kind == "enum":
-            m = re.match(r"^\s*(\w+)\s*=\s*(-?\d+)", line)
+            m = re.match(r"^\s*(\w+)\s*=\s*(-?)\s*(0[xX][\da-fA-F]+|0[0-7]*|[1-9]\d*)\b", line)
             if m:
-                enums[(path, m.group(1))] = m.group(2)
+                number = m.group(3)
+                base = 8 if re.fullmatch(r"0[0-7]+", number) else 0
+                enums[(path, m.group(1))] = int(m.group(2) + number, base)
         elif kind == "service":
             m = re.match(r"^\s*rpc\s+(\w+)", line)
             if m:
@@ -218,8 +228,12 @@ def contract_breaks(path, old, new, parse):
     for (msg, num), (label, typ, name) in sorted(nf.items()):
         if (msg, num) not in of and label == "required":
             out.append(f"{path}：新增 required 字段 {msg}.{name}（编号 {num}）")
-    for key in sorted(set(oe) - set(ne)):
-        out.append(f"{path}：删除枚举值 {key[0]}.{key[1]}")
+    for key, old_number in sorted(oe.items()):
+        enum, name = key
+        if key not in ne:
+            out.append(f"{path}：删除枚举值 {enum}.{name}")
+        elif ne[key] != old_number:
+            out.append(f"{path}：枚举值 {enum}.{name} 的编号 {old_number} → {ne[key]}")
     for meth in sorted(om - nm):
         out.append(f"{path}：删除接口方法 {meth}")
     return out
