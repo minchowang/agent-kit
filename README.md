@@ -117,7 +117,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 | --- | --- | --- | --- | --- |
 | `/dev` | 交付、接着做、进度 | 一次做完，或从 `progress.md` 恢复 | 全部 | 首次人工验收前 |
 | `/dev-explore` | 摸底 explore | 只读查清真实调用链、各仓库职责和实际部署版本，哪些要改、哪些只联调 | `SURVEY.md`，更新 `index.md` | 建议范围、验收样例、集中问题 |
-| `/dev-design` | 方案 design | 先交大纲；按用例沿链路一步步讲，每步配伪代码和接口的请求、响应示例，不同情况分别给出；发飞书时图写成画板 | `DESIGN.md`、`diagrams/`、`contracts/` | 建议评审方案 |
+| `/dev-design` | 方案 design | 先交大纲；架构图交代全貌，每个用例配时序图和使用示例，每步给接口调用示例，文字只做简要说明，不同情况分别给出；发飞书时图写成画板 | `DESIGN.md`、`diagrams/`、`contracts/` | 建议评审方案 |
 | `/dev-review` | 评审 review | 多 agent 交叉预审方案或代码，至少一个视角交给另一个模型，逐条核实后分级；也审远端 MR、处理评审意见 | `reviews/`，代码评审包括仓库层和跨仓库收口 | 必须改的退回；方案评审后等你定案 |
 | `/dev-plan` | 拆解 plan | 按业务切片拆，每个切片再按仓库拆任务，定合入顺序和验收命令 | `PLAN.md`、`progress.md` | 等你确认拆解 |
 | `/dev-build` | 开发 build | 在 worktree 和任务分支上实现，接口约定先行，先红后绿 | 各仓库的提交 | 待评审 |
@@ -144,12 +144,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 ### 多 agent 交叉评审
 
-`/dev-review` 是人工评审之前的 AI 预审，不替代人。方案评审在你拿方案找同事之前做，代码评审在 MR 人工评审和联调之前做。
-
-1. 派审查者：单仓库小改 1 个；跨仓库 3 到 4 个，最多 4 个。每个都是没看过实现过程的新上下文，只看一个视角。方案看架构与取舍（含最强反方）、契约与兼容、数据与稳定性、读者能否看懂；代码看正确性与边界、契约与下游影响（拿方案的接口表核对 diff）、仓库约定与可维护性、安全。
-2. 跨模型：至少一个视角交给另一个模型，例如 Claude 写的让 Codex 审。调用方式写在本机约定里，用不了时如实标明。
-3. 核实：每条意见再交给一个没参与的子任务对照代码或文档核实，站不住的删掉。
-4. 汇总：分成必须改、建议改、不采纳（写理由），写进交付目录的 `reviews/`。必须改的退回方案或开发，改完只复核这几条，默认只走一轮。
+`/dev-review` 是人工评审之前的 AI 预审，不替代人。审查者是没看过实现过程的新上下文，至少一个视角交给另一个模型；每条问题要有一次运行能证明，复现不了的删掉。结果分成必须改、建议改、不采纳，写进 `reviews/`，默认只走一轮。细节见 `skills/dev-review/SKILL.md`。
 
 ### 交付目录
 
@@ -172,7 +167,7 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 
 阶段状态记在 `progress.md`，交付文档里不写状态和过程。换会话后说「接着做 <slug>」，`dev` 会读 `progress.md`，从记下的下一步接着做，并沿用已有的方案、分支和 worktree。
 
-模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小任务不建交付目录。
+模板都在 `templates/`，各 skill 会自己复制，不需要手动拷。小修复只写 PR 描述，单仓库的方案可以直接写进仓库的 `docs/`，跨仓库或多切片才建交付目录，见 `skills/dev/SKILL.md` 的「交付目录」。接口字段以提供方仓库里的 IDL、proto 或建表语句为准，`contracts/` 只放还没落地的约定。
 
 ### 本机约定
 
@@ -200,66 +195,25 @@ Codex 把 `/` 换成 `$`，例如 `$dev-design`。
 | 改共享的测试配置、写测试库数据 | 先问你 |
 | 合并、生产发布、生产配置或数据 | 不做，只给步骤 |
 
-### 文档写法
+### 文档写法和检查
 
-`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 是给人看的交付文档，按 `templates/WRITING.md` 写：只写最终内容，最有用的信息放在文首，写完做读者测试（改写自 [anthropics/skills](https://github.com/anthropics/skills) 的 doc-coauthoring），交付前跑检查，非零退出就改到通过：
+`SURVEY.md`、`DESIGN.md` 和 `delivery.md` 按 `templates/WRITING.md` 写，交付前跑检查，非零退出就改到通过。它查写法、章节结构、图和接口表是否一致、图的样式；装了 autocorrect 和 mmdc 时还查中英文排版和 Mermaid 语法。
 
 ```bash
 python3 scripts/doc-check.py deliveries/<slug>/DESIGN.md
 ```
 
-它查五类问题：
-
-- 写法：占位符、空表格行、编号标签、修改痕迹、元话语、中文里夹半角标点、空标题、标题编号、标题里的破折号、状态行、空章节、「不是 X 而是 Y」过多、「首先……其次……最后」骨架、一段里加粗多处、加粗冒号排比、超过 250 字的段落。
-- 结构：按文件名识别 SURVEY、DESIGN 和 delivery，检查必选章节、章节顺序和模板外章节。
-- 一致性：技术方案标题下有概述，正文不写本地提交、已验证这类开发进展；每个用例有伪代码或请求、响应示例，末尾有「不同情况」；每条验收有判定方式和验证层级；时序图上标了增或改的接口必须在「接口」表里；引用的图片存在。摸底的「规模」必须有数字或写待确认。
-- 图样式：方案 `diagrams/` 里的 Mermaid 不在图里改主题，SVG 套用了统一样式、不写 `style` 属性；PlantUML 不写字体设置和块状 `skinparam`，画板 DSL 不手写途经点；都不用色板以外的颜色。
-- 外部工具：装了 autocorrect 时查中英文排版，装了 mmdc 时查 `diagrams/` 下 Mermaid 的语法。没装时打印安装命令并跳过，不算失败：
-
-```bash
-brew install autocorrect
-```
-
-```bash
-npm install -g @mermaid-js/mermaid-cli
-```
-
-传目录时只检查其中的 SURVEY、DESIGN 和 delivery，`--recent 120` 只查最近两小时改过的。
-
-图的颜色、字体和线型放在 `templates/diagrams/`，不由模型决定，换一个模型画出来还是同一套样式。选什么格式、怎么画见 `templates/DIAGRAMS.md`。出图用：
-
 ```bash
 python3 scripts/render-diagram.py deliveries/<slug>/diagrams
 ```
 
-`.mmd` 按统一主题渲染出 SVG 和 PNG，手写的 SVG 先写入统一样式再导出 PNG。需要 mmdc 和 rsvg-convert，没装时打印安装命令并跳过。要让每次结束前都强制检查，把它写进 Stop hook 的验证命令，见 `templates/hooks/README.md`。结论是否先行、因果是否成立这类问题由读者测试检查。
+文字规则管不住的地方交给能跑的检查：
 
-改了文档的某一处，不管是你直接改的还是评审意见，agent 会按 `templates/WRITING.md` 的「改动之后全文同步」找出改动点，把受影响的章节一起改：改了接口，就同步用到它的用例步骤、请求和响应示例、时序图、接口表、兼容与上线和验收；改了范围，就同步概述、不做、验收、用例和各仓库改动。图和接口表对不上会被 doc-check 拦住。
+- `scripts/change-check.py` 列出依赖大版本、proto 和 thrift、表结构的不兼容变更，以及超时、重试这类参数变化。dev-build 收尾和 dev-review 审代码时都会跑。
+- 方案的「数据口径与不变量」只在碰到数据时写：时间口径、迟到、重放和补数、幂等、上下游兼容各有触发条件；不变量落成单测断言或 `templates/data-checks.sql` 的校验，联调时 `bad_rows` 都要为 0。
+- 行为不变的改动用同一组输入比对新旧输出，数据任务用 `templates/data-diff.sql`。
 
-### 不兼容变更、不变量和对数
-
-文字规则管不住的地方，交给能跑的检查：
-
-- `scripts/change-check.py` 在仓库里对比目标分支和当前工作区，列出依赖大版本升级（go.mod、Maven、Gradle、npm、pip）、proto 和 thrift 删字段或改类型、删接口方法、表删列、改列类型或改分区，以及超时、重试、并发这类参数的变化和只改了格式的文件。有不兼容变更、提交说明和 PR 描述里都没写「不兼容」或「breaking」时退出码为 1。dev-build 收尾和 dev-review 审代码时都会跑。
-
-  它逐行匹配，结果是候选提示，漏报时以项目自己的 schema 检查为准。
-
-```bash
-python3 scripts/change-check.py --repo /path/to/repo --base origin/main --note pr.md
-```
-
-- 方案的「不变量」写任何时候都必须成立的业务和数据性质，例如金额不为负、主键唯一、关联后行数不膨胀。每条落成单测断言，或 `templates/data-checks.sql` 里按分区跑的校验，联调时每条 `bad_rows` 都要为 0。
-- 重构、迁移这类行为不变的改动，服务和脚本用同一组输入逐字节比对新旧输出，数据任务按 `templates/data-diff.sql` 比行数、两个方向的主键差集和整行指纹。
-
-### 三层审查和证据
-
-结论写在 `delivery.md`，你第一次看的是业务是否成立，不是中途每个仓库的 diff：
-
-1. 业务层按可验收的切片写原行为、新行为、范围外、仓库和 PR、风险、验收例子和证据。
-2. 仓库层写每个 PR 的实现、安全、测试、可维护性，回链切片和依赖，并说明能否单独合并或发布，标明是独立审查还是自查。
-3. 跨仓库收口写字段、状态、权限、错误语义、共享数据、版本兼容、迁移和发布顺序、回滚或前向修复，以及这次提交组合下的真实联调。
-
-每条验收只有三种结果：通过、失败、未验证。通过必须附命令或操作和实际输出。单测和 mock 不能写成集成，更早的构建不能写成这次。审查发现要修的就修，修完重跑受影响的链路，再核对那条发现；默认只做一轮。关键链路没跑通只能是 partial 或 blocked。
+结论写在 `delivery.md`，分业务层、仓库层和跨仓库收口三层。每条验收只有通过、失败、未验证三种结果，通过必须附命令和实际输出；关键链路没跑通只能是 partial 或 blocked。
 
 ## 日常工作：work
 
@@ -325,7 +279,8 @@ agent-kit
    - 方案概览一张图交代五个仓库，时序图上每条消息是一次接口调用：`POST /orders`【改】、`GetUser`【复用】、`QueryEta`【增】、`order_created`【改】。
    - 用例「下单时显示送达时间」跟着订单 o1 从 `web` 走到 `analytics`，每一步写仓库做什么、伪代码，以及 `POST /orders` 和 `QueryEta` 的请求、响应示例。
    - 用例末尾的「不同情况」分别给出正常、配送服务超时、旧前端收到新字段时的请求和响应。
-   - 兼容与上线写依次部署 `delivery-service`、`order-api`、`web`，最后打开 `show_eta`；出问题时关掉开关。
+   - 「数据口径与不变量」只写「上下游兼容」一行：订单消息加了可选字段，`analytics` 按字段名解析，遇到新字段不报错；其余几行不碰，不写。
+   - 兼容与上线写依次部署 `delivery-service`、`order-api`、`web`，最后打开 `show_eta`；出问题时关掉开关。联调写明用哪个测试泳道、`show_eta` 在那里怎么打开。
 
 3. 看过方案后：
 
@@ -455,6 +410,8 @@ codex --add-dir ../web --add-dir ../contracts
 
 写法上还借用了 obra/superpowers（MIT，<https://github.com/obra/superpowers>）的三件事，并改写进了 dev-build、dev-verify 和 dev-review：先确定用哪条命令证明，跑完整条命令，读完整输出，再下结论；审查先对照规格，再看多余抽象、死代码和没写出来的假设；测试先红后绿。
 
+cursor/plugins 的 pstack 里有几条做法也改写进来了：五级证据、评审问题要跑出来、找出改动安全依赖的那个事实、不划算的测试不硬写、自验证的启动到清理。本仓库不链接也不下载 pstack，来源、提交和对应位置记在 `UPSTREAM.md`，要对照上游时手动跑 `python3 scripts/upstream-diff.py`。
+
 推荐的外部 skill、为什么不要全局启用 superpowers，以及引入前要看的 hook 和遥测，写在 `extras.md`。本仓库没有会自动安装第三方内容的脚本。
 
 ## 可选的 hook
@@ -536,11 +493,14 @@ templates/                        摸底、方案、计划、交付、复盘、�
 templates/diagrams/               统一的图样式：Mermaid 主题、SVG 样式表和骨架
 templates/hooks/                  默认不启用的 hook 示例
 extras.md                         推荐的外部 skill，不自动安装
+UPSTREAM.md                       改写进本仓库的上游做法：来源、提交、对应位置
+third_party/pstack/LICENSE        上游 pstack 的许可全文
 scripts/install.sh
 scripts/uninstall.sh
 scripts/doc-check.py              交付文档检查
 scripts/change-check.py           不兼容变更和参数变化检查
 scripts/render-diagram.py         按统一样式出图
+scripts/upstream-diff.py          只读对照上游，打印差异报告
 tests/test-install.sh
 ```
 

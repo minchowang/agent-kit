@@ -18,13 +18,25 @@
 
 ## 方案概览
 
-![主流程时序图](diagrams/sequence.svg)
+![架构图](diagrams/architecture.svg)
 
-请求从 `web` 进入 `order-api`，`order-api` 新调用 `delivery-service` 取送达时间，再把结果带回下单页。样本是用户 u1 下的订单 o1。
+`order-api` 到 `delivery-service` 的调用是这次新加的。样本是用户 u1 下的订单 o1。
 
 ## 用例一：下单时显示送达时间
 
 用户 u1 在下单页点提交。
+
+![主流程时序图](diagrams/sequence.svg)
+
+使用示例：
+
+```bash
+curl -X POST /orders -d '{"user_id": "u1", "items": ["sku-1"]}'
+```
+
+```text
+{"order_id": "o1", "estimated_delivery_at": "2026-11-24T18:30:00+08:00"}
+```
 
 ### order-api：查送达时间并透传
 
@@ -66,6 +78,14 @@ POST /orders {"user_id": "u1", "items": ["sku-1"]}
 | `POST /orders` | web → order-api | 返回可选的送达时间 | 用例一 · order-api |
 | `QueryEta` | order-api → delivery-service | 新接口 | 用例一 · order-api |
 | `CreateOrderResp` | order-api → web | 增加送达时间 | 用例一 · order-api |
+
+## 数据口径与不变量
+
+只有上下游兼容一行要写：订单消息多了可选字段 `estimated_delivery_at`，统计任务按字段名解析，遇到新字段不报错。
+
+不变量：
+
+- 送达时间为空时下单照常成功：由 `order-api` 的单测 `test_create_order_without_eta` 检查。
 
 ## 兼容与上线
 

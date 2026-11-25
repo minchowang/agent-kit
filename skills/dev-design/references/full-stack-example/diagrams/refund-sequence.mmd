@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant W as web
+  participant O as order-api
+  participant P as payment-service
+  participant C as channel-gateway
+  participant K as Kafka
+  W->>O: POST /orders/{id}/refunds【增】
+  O->>O: 锁订单行，校验可退金额
+  O->>P: CreateRefund【增】
+  P->>C: ChannelRefund【复用】
+  C-->>P: 受理 PROCESSING
+  P-->>O: refund_no, PROCESSING
+  O-->>W: 202 refund_no
+  C->>P: POST /callbacks/refund【增】
+  P->>P: 状态机 PROCESSING 到 SUCCEEDED
+  P->>K: refund_events【增】
+  K->>O: 更新 refunded_amount
+  W->>O: GET /orders/{id}【改】
+  O-->>W: refunds 列表

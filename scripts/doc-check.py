@@ -46,7 +46,7 @@ DIAGRAM_EXT = (".mmd", ".svg", ".puml", ".board.json")
 STRUCTURE = {
     "DESIGN.md": {
         ("", 2): [("背景", 1), ("名词解释", 0), ("目标", 1), ("方案概览", 1), ("用例.+", 1),
-                  ("各仓库改动|改动", 1), ("接口", 0), ("兼容与上线", 0), ("待决策", 0),
+                  ("各仓库改动|改动", 1), ("接口", 0), ("数据口径与不变量", 0), ("兼容与上线", 0), ("待决策", 0),
                   ("备选方案", 0), ("风险", 0), ("排期", 0)],
     },
     "SURVEY.md": {
@@ -185,7 +185,26 @@ def contains(text, part):
     return re.search(r"(?<![A-Za-z0-9_])" + re.escape(part) + r"(?![A-Za-z0-9_])", text) is not None
 
 
+def has_diagram(body):
+    return any(re.search(r"!\[[^\]]*\]\(|^\s*(```|~~~)\s*(mermaid|plantuml)|<whiteboard", l) for l in body)
+
+
+def check_prose(found, lines, limit=150):
+    para, begin = [], 0
+    for no, line in enumerate(lines + [""], 1):
+        text = line.strip()
+        prose = text and not re.match(r"^(#|\||- |\* |\d+\. |!\[|>|<)", text)
+        if prose:
+            begin = begin or no
+            para.append(text)
+            continue
+        if para and len("".join(para)) > limit:
+            found.append((begin, "文字过长", "方案里一段超过 %d 字，改成图、表或示例，文字留一两句" % limit))
+        para, begin = [], 0
+
+
 def check_design(found, raw, lines, folder):
+    check_prose(found, lines)
     hs = headings(lines)
     first = next((no for no, level, _ in hs if level == 2), len(lines) + 1)
     top = next((no for no, level, _ in hs if level == 1), 0)
@@ -200,11 +219,17 @@ def check_design(found, raw, lines, folder):
             found.append((0, "验收不完整", line.strip()[:40]))
     blocks = spans(lines)
     for title, start, end in blocks:
+        if title == "方案概览" and not has_diagram(raw[start:end]):
+            found.append((start, "缺架构图", "方案概览要有一张架构图"))
         if not title.startswith("用例"):
             continue
         body = raw[start:end]
+        if not has_diagram(body):
+            found.append((start, "用例缺图", f"{title}：要有一张时序图"))
+        if not any(re.match(r"^\s*使用示例", l) for l in body):
+            found.append((start, "用例缺使用示例", f"{title}：要有「使用示例」，写调用方怎么用和拿到什么"))
         if not any(l.lstrip().startswith(("```", "~~~")) for l in body):
-            found.append((start, "用例缺示例", f"{title}：每一步要有伪代码或请求、响应示例"))
+            found.append((start, "用例缺示例", f"{title}：每一步要有接口调用示例"))
         if not any(re.match(r"^#{3,}\s+不同情况\s*$", l) for l in lines[start:end]):
             found.append((start, "用例缺示例", f"{title}：末尾要有「不同情况」表"))
     inventory = next((first_table(raw[start:end]) for title, start, end in blocks if title == "接口"), None)

@@ -1,4 +1,4 @@
--- 数据校验：把 DESIGN「不变量」里的每一条落成一条查询，联调和上线后都按分区跑。
+-- 数据校验：把 DESIGN「数据口径与不变量」里的每一条不变量落成一条查询，联调和上线后都按分区跑。
 -- 每条查询返回 check_name 和 bad_rows，bad_rows 为 0 才算通过。
 -- 变量按 Hive 和 Spark SQL 的 ${var} 写法：
 --   ${table} 被检查的表  ${dt} 分区  ${pk} 主键列  ${source_table} 上游表
