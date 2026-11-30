@@ -206,8 +206,8 @@ if [ -z "$cmd" ]; then
 fi
 
 out=$(mktemp "${TMPDIR:-/tmp}/agent-kit-verify.XXXXXX") || allow
-# 只由 trap 调用。
-# shellcheck disable=SC2317
+# 只由下面的 trap 调用。0.9 报 SC2317，0.11 报 SC2329。
+# shellcheck disable=SC2317,SC2329
 cleanup_out() {
   rm -f "$out"
 }
