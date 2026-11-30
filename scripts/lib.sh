@@ -1,16 +1,23 @@
+# shellcheck shell=bash
 # 被 install.sh 和 uninstall.sh source。不要直接执行。
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   printf '%s\n' "请运行 scripts/install.sh 或 scripts/uninstall.sh" >&2
   exit 1
 fi
 
+# 这些变量由安装脚本读取。
+# shellcheck disable=SC2034
 MARKER_RULES='agent-kit:shared-rules'
+# shellcheck disable=SC2034
 MARKER_SKILL='agent-kit:skill'
 MARKER_BEGIN='<!-- agent-kit:begin -->'
 MARKER_END='<!-- agent-kit:end -->'
+# shellcheck disable=SC2034
 MANIFEST_HEADER='agent-kit-manifest-v1'
-SKILL_NAMES='dev dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-options dev-audit dev-retro dev-rca dev-runbook work work-report work-digest work-research work-watch work-oncall work-data'
-RETIRED_SKILL_NAMES='plan spec check-spec review-spec recon deliver deliver-recon deliver-design deliver-plan deliver-build deliver-review deliver-verify options cross redteam history handover retro'
+# shellcheck disable=SC2034
+SKILL_NAMES='work work-report work-digest work-research work-watch work-oncall work-data'
+# shellcheck disable=SC2034
+RETIRED_SKILL_NAMES='plan spec check-spec review-spec recon deliver deliver-recon deliver-design deliver-plan deliver-build deliver-review deliver-verify options cross redteam history handover retro dev dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-options dev-audit dev-retro dev-rca dev-runbook'
 
 die() {
   printf '错误：%s\n' "$1" >&2
@@ -120,6 +127,26 @@ is_same_link() {
     return 0
   fi
   if [ -e "$got" ] && [ -e "$expected" ] && [ "$(file_id "$got")" = "$(file_id "$expected")" ]; then
+    return 0
+  fi
+  return 1
+}
+
+hash_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{ print $1 }'
+  else
+    shasum -a 256 "$1" | awk '{ print $1 }'
+  fi
+}
+
+under_managed_home() {
+  local path=$1
+  safe_under "$path" "$HOME" && return 0
+  if [ -n "${CODEX_HOME_DIR:-}" ] && safe_under "$path" "$CODEX_HOME_DIR"; then
+    return 0
+  fi
+  if [ -n "${CLAUDE_DIR:-}" ] && safe_under "$path" "$CLAUDE_DIR"; then
     return 0
   fi
   return 1

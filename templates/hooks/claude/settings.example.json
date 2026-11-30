@@ -12,7 +12,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "HOOK_DIALECT=claude bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.sh\"",
+            "command": "AGENT_KIT_HOOK=stop-verify HOOK_DIALECT=claude bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.sh\"",
             "timeout": 120
           }
         ]

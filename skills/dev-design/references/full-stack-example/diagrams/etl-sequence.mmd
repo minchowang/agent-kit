@@ -1,7 +1,0 @@
-sequenceDiagram
-  participant K as Kafka
-  participant F as finance-etl
-  participant H as Hive
-  K->>F: refund_events【增】
-  F->>H: 按 event_id 去重写 dwd_refund_di
-  F->>H: 覆盖写 ads_net_revenue_di 分区

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# 本仓库的验证命令。Stop hook 发现这个文件就会跑它。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export AGENT_KIT_OFFLINE=1
+shellcheck scripts/*.sh templates/hooks/stop-verify.sh templates/hooks/claude/format-after-edit.sh
+./tests/test-stop-hook.sh
+./tests/test-fetch-pinned.sh
+./tests/test-install.sh

@@ -17,7 +17,8 @@
 | `DoD.md` | 从验收标准抄出的清单 |
 | [backfill-acceptance/](backfill-acceptance/SKILL.md) | 可复制到业务仓库的 Skill 示例，含联调与巡检共用的离线验收脚本 |
 | `features.json` | 长任务的功能列表，做完并验证后才把 `passes` 改成 true |
-| `AGENTS.md` | 项目级说明骨架 |
+| `AGENTS.md` | 旧的项目说明骨架。v2 复制 `AGENTS.repo.md` |
+| `AGENTS.repo.md` | 仓库事实：验证命令、数据口径、禁止区域、约定 |
 | `module-AGENTS.md` | 子目录示例，放进去时改名为 `AGENTS.md` |
 | `CLAUDE.md` | 用 `@AGENTS.md` 导入项目说明 |
 | `CURSOR.md` | Cursor 已核实的路径和差异 |

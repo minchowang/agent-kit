@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 ## 何时不用
 
-单个需求的交付结论：用 dev-verify 写在 `DESIGN.md`「联调进展」。项目或事故复盘：用 dev-retro。
+单个需求的交付结论以那个仓库的验证输出为准。复盘不在这里写。
 
 ## 步骤
 

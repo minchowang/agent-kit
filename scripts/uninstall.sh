@@ -13,6 +13,7 @@ while [ -L "$source_path" ]; do
 done
 SCRIPT_DIR=$(cd "$(dirname "$source_path")" && pwd)
 # shellcheck source=lib.sh
+# shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
 
 usage() {
@@ -91,8 +92,9 @@ if [ -z "$CODEX_HOME_DIR" ]; then
   die "清单里没有 Codex 家目录，拒绝卸载。"
 fi
 
+CLAUDE_DIR=""
 allowed() {
-  safe_under "$1" "$HOME" || safe_under "$1" "$CODEX_HOME_DIR"
+  under_managed_home "$1"
 }
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/agent-kit-uninstall.XXXXXX")
@@ -117,9 +119,18 @@ trap cleanup EXIT
 : > "$WORK/dirs"
 : > "$WORK/claude-created"
 : > "$WORK/claude-block"
+: > "$WORK/owned"
 
 while IFS=$'\t' read -r kind first second; do
   case $kind in
+    claude-config)
+      # 供 lib.sh 的 under_managed_home 判断路径是否在 Claude 配置目录里。
+      # shellcheck disable=SC2034
+      CLAUDE_DIR=$first
+      ;;
+    owned-file)
+      printf '%s\t%s\n' "$first" "$second" >> "$WORK/owned"
+      ;;
     link)
       printf '%s\t%s\n' "$first" "$second" >> "$WORK/links"
       ;;
@@ -215,6 +226,28 @@ while IFS=$'\t' read -r original backup; do
     warn "备份缺失，无法恢复：$original"
   fi
 done < "$WORK/backups"
+
+while IFS=$'\t' read -r owned_path owned_hash; do
+  [ -n "${owned_path:-}" ] || continue
+  if ! allowed "$owned_path"; then
+    warn "跳过不受信任的文件：$owned_path"
+    continue
+  fi
+  if [ ! -e "$owned_path" ]; then
+    info "已不存在：$owned_path"
+    continue
+  fi
+  if [ -L "$owned_path" ] || [ ! -f "$owned_path" ]; then
+    warn "保留不是普通文件的路径：$owned_path"
+    continue
+  fi
+  if [ "$(hash_file "$owned_path")" = "$owned_hash" ]; then
+    rm "$owned_path"
+    info "已删除本工具写入且未改过的文件：$owned_path"
+  else
+    warn "保留已改过的文件：$owned_path"
+  fi
+done < "$WORK/owned"
 
 if [ -f "$MANIFEST" ] && [ ! -L "$MANIFEST" ]; then
   rm "$MANIFEST"
