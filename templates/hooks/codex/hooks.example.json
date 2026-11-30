@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "HOOK_DIALECT=codex bash \"$(git rev-parse --show-toplevel)/.codex/hooks/stop-verify.sh\"",
+            "command": "AGENT_KIT_HOOK=stop-verify HOOK_DIALECT=codex bash \"$(git rev-parse --show-toplevel)/.codex/hooks/stop-verify.sh\"",
             "timeout": 120
           }
         ]

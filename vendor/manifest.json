@@ -1,0 +1,98 @@
+{
+  "note": "手动技能的来源、提交和许可。安装脚本只从这里列出的官方仓库取文件，并核对提交。",
+  "checked": "2026-11-30",
+  "vendored": [
+    {
+      "name": "reframe",
+      "repo": "https://github.com/cursor/plugins",
+      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
+      "path": "pstack/skills/reframe",
+      "license": "MIT",
+      "license_file": "vendor/LICENSES/pstack-MIT.txt",
+      "blobs": {
+        "SKILL.md": "57a219851a939cfb1ee46ed74b20a5196a983539"
+      },
+      "local_changes": "SKILL.md 未改，上游已有 disable-model-invocation: true。另加 agents/openai.yaml，policy.allow_implicit_invocation 设为 false。"
+    },
+    {
+      "name": "interrogate",
+      "repo": "https://github.com/cursor/plugins",
+      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
+      "path": "pstack/skills/interrogate",
+      "license": "MIT",
+      "license_file": "vendor/LICENSES/pstack-MIT.txt",
+      "blobs": {
+        "SKILL.md": "169f5b478f4cb53a4c5ab6046576034b4b07cfe8"
+      },
+      "local_changes": "SKILL.md 未改，上游已有 disable-model-invocation: true。另加 agents/openai.yaml，policy.allow_implicit_invocation 设为 false。正文提到的 in-your-own-words 不在本次分发范围内。"
+    },
+    {
+      "name": "unslop",
+      "repo": "https://github.com/cursor/plugins",
+      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
+      "path": "pstack/skills/unslop",
+      "license": "MIT",
+      "license_file": "vendor/LICENSES/pstack-MIT.txt",
+      "blobs": {
+        "SKILL.md": "583fe48499c8f8f71bd2deef4228d1f0129c03c7"
+      },
+      "local_changes": "SKILL.md 未改，上游已有 disable-model-invocation: true。另加 agents/openai.yaml，policy.allow_implicit_invocation 设为 false。"
+    },
+    {
+      "name": "correct",
+      "repo": "https://github.com/cursor/plugins",
+      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
+      "path": "pstack/skills/correct",
+      "license": "MIT",
+      "license_file": "vendor/LICENSES/pstack-MIT.txt",
+      "blobs": {
+        "SKILL.md": "c45e06f48a0982ae19f92c6e83a8cd05988097a3"
+      },
+      "local_changes": "SKILL.md 未改，上游已有 disable-model-invocation: true。另加 agents/openai.yaml，policy.allow_implicit_invocation 设为 false。"
+    },
+    {
+      "name": "create-verification-skill",
+      "repo": "https://github.com/cursor/plugins",
+      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
+      "path": "pstack/skills/create-verification-skill",
+      "license": "MIT",
+      "license_file": "vendor/LICENSES/pstack-MIT.txt",
+      "blobs": {
+        "SKILL.md": "140d033a001e8d27acd14b06004506c43053b199",
+        "references/feature-map-example/README.md": "fb64570cfab3bbe672fe80925651933ebd57aa33",
+        "references/feature-map-example/create-note.md": "21357566b69223a503d6780a04fb90ce540eae22",
+        "references/feature-map-example/search.md": "1f8e57d3aaf19cf27a9464d55fa72e46bcbc8b0f"
+      },
+      "local_changes": "SKILL.md 与 references 未改，上游已有 disable-model-invocation: true。另加 agents/openai.yaml，policy.allow_implicit_invocation 设为 false。"
+    }
+  ],
+  "fetch": [
+    {
+      "name": "doc-coauthoring",
+      "repo": "https://github.com/anthropics/skills",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "path": "skills/doc-coauthoring",
+      "marker": "SKILL.md",
+      "manual_only": true,
+      "license": "unclear",
+      "reason": "仓库根目录没有 LICENSE。同仓库多数技能目录自带 LICENSE.txt，doc-coauthoring 没有。README 写许多技能是 Apache-2.0，但没有把许可文本附在这个目录上。再分发说不清，所以不放进本仓库，安装时按这个提交获取。"
+    }
+  ],
+  "unrig": {
+    "repo": "https://github.com/Janson79jc/unrig",
+    "commit": "7d1e2052e7a42a557b0960d165f45360fbe35d17",
+    "tag": "v0.1.1",
+    "path": ".",
+    "marker": "pyproject.toml",
+    "license": "Apache-2.0",
+    "default": false,
+    "reason": "0.1.x，可选。默认不安装。--with-unrig 才按这个提交取源码并在本地 pip install。"
+  },
+  "superpowers": {
+    "repo": "https://github.com/obra/superpowers",
+    "commit_checked": "22f0b463e7a5e579904dd6211a520321035526f7",
+    "license": "MIT",
+    "install": "interactive",
+    "reason": "唯一会自动触发的流程包。插件安装是交互的，脚本只打印各端命令，不代为执行。"
+  }
+}

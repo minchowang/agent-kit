@@ -1,10 +1,14 @@
 # 外部做法吸收记录
 
-本仓库以多仓库联合开发的全流程为骨架，外部的好做法改写进骨架里对应的那一步，就地注明出处。不在运行时链接、下载或调用外部 skill，安装也不碰它们。
+本仓库以多仓库联合开发的全流程为骨架。v2 起，编码流程用 obra/superpowers，不把整套流程再抄进 skills。少数手动技能按 `vendor/manifest.json` 的提交随仓库分发，或在安装时从官方仓库取那一个提交。不执行远程脚本，也不跟默认分支。
+
+改写进骨架的做法仍就地注明出处。`shared/AGENTS.md` 每次会话都加载，为省篇幅不写出处，改写进它的条目只在这里登记。下面登记的是 cursor/plugins 的 pstack。v2 另外原样收录其中五个手动技能，见清单，不在这里再抄一遍正文。
 
 obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源，出处写在被改写的那一行旁边。例外是 `shared/AGENTS.md`：它每次会话都加载，为省篇幅不写出处，改写进它的条目只在这里登记。下面单独登记的是 cursor/plugins 的 pstack，它更新频繁，用脚本对照。
 
 ## pstack
+
+下面各表是 v1 把做法改写进 `dev-*` 的记录。这些技能在 v2 已删除，正文仍在 `main`。v2 原样收录的只有 `vendor/skills/` 里的五个手动技能，提交和 blob 见 `vendor/manifest.json`。
 
 - 仓库：https://github.com/cursor/plugins
 - 路径：pstack

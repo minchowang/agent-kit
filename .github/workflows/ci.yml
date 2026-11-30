@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck make
+          shellcheck scripts/*.sh templates/hooks/stop-verify.sh templates/hooks/claude/format-after-edit.sh
+      - name: hook and fetch
+        run: |
+          ./tests/test-stop-hook.sh
+          ./tests/test-fetch-pinned.sh
+      - name: install
+        run: ./tests/test-install.sh

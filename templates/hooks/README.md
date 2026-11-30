@@ -1,6 +1,6 @@
 # Hook 示例
 
-默认不安装。复制这些文件，或运行：
+`install.sh` 会在 Claude 和 Codex 的用户配置里安装 Stop hook，前提是对应的 `settings.json` 或 `hooks.json` 还不存在。已有文件不改写。项目里的示例仍要显式复制：
 
 ```bash
 ./scripts/install.sh --hooks-into /path/to/project
@@ -8,7 +8,7 @@
 
 `--hooks-into` 只在目标文件不存在时复制，不覆盖已有的 `settings.json`、`hooks.json` 或 rules。上级目录是符号链接时跳过。卸载不会删除这些副本，因为你可能已经改过。
 
-复制之后还要自己写验证命令。在项目里创建 `.agent-kit/verify-command`，只放一行命令。没有这个文件，也没有 `VERIFY_COMMAND` 时，Stop hook 放行。脚本解析失败、缺少 python3 或临时目录不可用时也放行，避免把会话卡死。验证命令自己失败时才会拦住结束。
+验证命令优先用可执行的 `.agent/verify`，其次是 `AGENTS.md` 里的「验证命令：`命令`」，再次是 Makefile 的 `verify` 目标。`.agent-kit/verify-command` 仍可用。都没有，也没有 `VERIFY_COMMAND` 时放行。`stop_hook_active` 为 true 时放行。失败或超时后，Claude 和 Codex 以退出码 2 把原因写到 stderr。Cursor 仍用 `followup_message`。
 
 要让交付文档每次结束前都过一遍检查，把 doc-check 写进 `.agent-kit/verify-command`，示例见 `verify-command.example`。它只查最近改过的文档，有问题时 Stop hook 拦住结束，agent 会按输出修改后再结束。
 

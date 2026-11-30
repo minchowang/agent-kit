@@ -1,6 +1,6 @@
 # 外部 skill
 
-这里只记录推荐，不代为安装。本仓库没有会执行这些安装命令的脚本。外部 skill 只提供做法，不改变这次的范围、验收和完成定义，也不要和 agent-kit 里同一职责的 skill 各做一遍。没有看到的自动触发，不要写成已经生效。
+插件安装是交互的，脚本不代为执行。doc-coauthoring 和可选的 Unrig 只按 `vendor/manifest.json` 里的提交获取，不跟默认分支。外部 skill 不改变这次的范围和验收。没有看到的自动触发，不要写成已经生效。
 
 引入之前先自己读它的 `SKILL.md` 和脚本，看有没有 hook、联网和遥测。固定到某一个版本或提交，不要总跟默认分支。同时启用的 skill 不要多到把上下文占满。
 
@@ -13,7 +13,11 @@
 
 <https://github.com/obra/superpowers>，MIT。
 
-适合在单个项目或临时会话里试用，不要全局启用。`skills/using-superpowers/SKILL.md` 要求在任何回应之前调用可能相关的 skill，包括先问清楚问题之前。仓库里的 `hooks/hooks.json` 有 `SessionStart` hook。README 写明视觉伴侣会向作者的网站请求一张带版本号的图，不包含项目内容和提示词；设置 `SUPERPOWERS_DISABLE_TELEMETRY` 为任意真值可关闭，它也认 Claude Code 的 `DISABLE_TELEMETRY` 和 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`。这些机制会和 agent-kit 的按需 skill 抢触发。
+v2 把它当作唯一会自动触发的编码流程。插件安装是交互的，脚本不代为执行，只在安装结束时打印步骤。
+
+`skills/using-superpowers/SKILL.md` 要求在任何回应之前调用可能相关的 skill。仓库里的 `hooks/hooks.json` 有 `SessionStart` hook。
+
+README 写明视觉伴侣会向作者的网站请求一张带版本号的图，不包含项目内容和提示词。设置 `SUPERPOWERS_DISABLE_TELEMETRY` 为任意真值可关闭。它也认 Claude Code 的 `DISABLE_TELEMETRY` 和 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`。
 
 2026-11-20 从上游 README 读到的安装方式：
 

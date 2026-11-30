@@ -15,7 +15,11 @@ while [ -L "$source_path" ]; do
 done
 SCRIPT_DIR=$(cd "$(dirname "$source_path")" && pwd)
 # shellcheck source=lib.sh
+# shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
+# shellcheck source=v2.sh
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/v2.sh"
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd -P)
 
 usage() {
@@ -42,6 +46,13 @@ usage() {
                              Cloud Agent 的技能同步只包含 ~/.cursor/skills。
   --hooks-into DIR           把 templates/hooks 的示例复制到这个已存在的项目目录。
                              默认不复制。已有文件不覆盖，符号链接目录不跟随。
+  --claude-config-dir DIR    Claude 配置目录。默认是 $CLAUDE_CONFIG_DIR，否则是 $HOME/.claude。
+                             --home 存在时忽略环境变量 CLAUDE_CONFIG_DIR，除非同时传这个参数。
+  --backup-local-skills      把已有的技能目录整份移到带时间戳的备份里，再安装本工具的技能。
+                             默认不移动。不会删除备份。
+  --restore-local-skills     把最近一次 --backup-local-skills 移走的目录放回去。单独运行。
+  --restore-stamp STAMP      和 --restore-local-skills 一起用，指定备份编号。
+  --with-unrig               可选。按固定提交安装 Unrig。默认不安装。
   --dry-run                  只打印计划，不修改文件。
   -h, --help                 显示本说明。
 EOF
@@ -49,11 +60,16 @@ EOF
 
 HOME_FLAG=""
 CODEX_FLAG=""
+CLAUDE_FLAG=""
 DO_IMPORT=0
 DO_BACKUP=0
 DO_RELINK=0
 DO_LEGACY=0
 DO_CURSOR=0
+DO_BACKUP_LOCAL=0
+DO_RESTORE=0
+DO_UNRIG=0
+RESTORE_STAMP=""
 SKIP_CODEX_RULES=0
 DRY=0
 HOOKS_INTO=""
@@ -99,6 +115,31 @@ while [ $# -gt 0 ]; do
       HOOKS_INTO=$2
       shift 2
       ;;
+    --claude-config-dir)
+      [ $# -ge 2 ] || die "--claude-config-dir 需要一个目录"
+      CLAUDE_FLAG=$2
+      shift 2
+      ;;
+    --backup-local-skills)
+      DO_BACKUP_LOCAL=1
+      shift
+      ;;
+    --restore-local-skills)
+      DO_RESTORE=1
+      shift
+      ;;
+    --restore-stamp)
+      [ $# -ge 2 ] || die "--restore-stamp 需要备份编号"
+      # 由 v2.sh 的恢复逻辑读取。
+      # shellcheck disable=SC2034
+      RESTORE_STAMP=$2
+      DO_RESTORE=1
+      shift 2
+      ;;
+    --with-unrig)
+      DO_UNRIG=1
+      shift
+      ;;
     --dry-run)
       DRY=1
       shift
@@ -123,6 +164,12 @@ if [ -n "$HOME_FLAG" ]; then
     CODEX_HOME_DIR=$HOME/.codex
     unset CODEX_HOME || true
   fi
+  if [ -n "$CLAUDE_FLAG" ]; then
+    CLAUDE_DIR=$(abs_logical "$CLAUDE_FLAG")
+  else
+    CLAUDE_DIR=$HOME/.claude
+    unset CLAUDE_CONFIG_DIR || true
+  fi
 else
   [ -n "${HOME:-}" ] || die "HOME 为空"
   HOME=$(abs_logical "$HOME")
@@ -134,13 +181,21 @@ else
   else
     CODEX_HOME_DIR=$HOME/.codex
   fi
+  if [ -n "$CLAUDE_FLAG" ]; then
+    CLAUDE_DIR=$(abs_logical "$CLAUDE_FLAG")
+  elif [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+    CLAUDE_DIR=$(abs_logical "$CLAUDE_CONFIG_DIR")
+  else
+    CLAUDE_DIR=$HOME/.claude
+  fi
 fi
 
-if [ "$HOME" = "/" ] || [ "$CODEX_HOME_DIR" = "/" ]; then
-  die "拒绝把 HOME 或 Codex 家目录设为 /"
+if [ "$HOME" = "/" ] || [ "$CODEX_HOME_DIR" = "/" ] || [ "$CLAUDE_DIR" = "/" ]; then
+  die "拒绝把 HOME、Codex 家目录或 Claude 配置目录设为 /"
 fi
 reject_special_path "HOME" "$HOME"
 reject_special_path "Codex 家目录" "$CODEX_HOME_DIR"
+reject_special_path "Claude 配置目录" "$CLAUDE_DIR"
 reject_special_path "仓库" "$REPO_ROOT"
 
 if [ -n "$HOOKS_INTO" ]; then
@@ -152,11 +207,11 @@ if [ -n "$HOOKS_INTO" ]; then
 fi
 
 SHARED=$REPO_ROOT/shared/AGENTS.md
-CLAUDE_FILE=$HOME/.claude/CLAUDE.md
-CLAUDE_RULES=$HOME/.claude/agent-kit/AGENTS.md
+CLAUDE_FILE=$CLAUDE_DIR/CLAUDE.md
+CLAUDE_RULES=$CLAUDE_DIR/agent-kit/AGENTS.md
 CODEX_AGENTS=$CODEX_HOME_DIR/AGENTS.md
 CODEX_SKILLS=$HOME/.agents/skills
-CLAUDE_SKILLS=$HOME/.claude/skills
+CLAUDE_SKILLS=$CLAUDE_DIR/skills
 LEGACY_SKILLS=$CODEX_HOME_DIR/skills
 CURSOR_SKILLS=$HOME/.cursor/skills
 MANIFEST_DIR=$HOME/.agent-kit
@@ -281,6 +336,11 @@ preflight_link() {
   local dest=$2
   local expected=$3
   local kind=$4
+  if v2_replacing_skills_root "$dest"; then
+    set_action "$key" create
+    plan_line "移动原技能目录后创建链接：$dest -> $expected"
+    return 0
+  fi
   if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
     set_action "$key" create
     plan_line "创建链接：$dest -> $expected"
@@ -316,16 +376,20 @@ preflight_link() {
 preflight_skills() {
   local root=$1
   local prefix=$2
+  local source_root=${3:-$REPO_ROOT/skills}
+  local names=${4:-$SKILL_NAMES}
   local parent name
   parent=$(dirname "$root")
   if unsafe_dir "$parent"; then
     return 0
   fi
-  if unsafe_dir "$root"; then
-    return 0
+  if ! v2_replacing_skills_root "$root"; then
+    if unsafe_dir "$root"; then
+      return 0
+    fi
   fi
-  for name in $SKILL_NAMES; do
-    preflight_link "$prefix-$name" "$root/$name" "$REPO_ROOT/skills/$name" skill
+  for name in $names; do
+    preflight_link "$prefix-$name" "$root/$name" "$source_root/$name" skill
   done
 }
 
@@ -418,6 +482,9 @@ preflight_retired() {
   local root=$1
   local prefix=$2
   local name dest
+  if v2_replacing_skills_root "$root"; then
+    return 0
+  fi
   [ -d "$root" ] || return 0
   [ ! -L "$root" ] || return 0
   for name in $RETIRED_SKILL_NAMES; do
@@ -577,6 +644,7 @@ validate_repo() {
   for name in $SKILL_NAMES; do
     validate_skill "$REPO_ROOT/skills/$name"
   done
+  v2_validate_vendored
 }
 
 check_manifest_slot() {
@@ -607,16 +675,14 @@ load_old_manifest() {
         ;;
       backup)
         if [ -n "${original:-}" ] && [ -n "${backup:-}" ] && { [ -e "$backup" ] || [ -L "$backup" ]; }; then
-          if safe_under "$original" "$HOME" || safe_under "$original" "$CODEX_HOME_DIR"; then
-            if safe_under "$backup" "$HOME" || safe_under "$backup" "$CODEX_HOME_DIR"; then
-              record_backup "$original" "$backup"
-            fi
+          if under_managed_home "$original" && under_managed_home "$backup"; then
+            record_backup "$original" "$backup"
           fi
         fi
         ;;
       dir)
         if [ -n "${original:-}" ] && [ -d "$original" ] && [ ! -L "$original" ]; then
-          if safe_under "$original" "$HOME" || safe_under "$original" "$CODEX_HOME_DIR"; then
+          if under_managed_home "$original"; then
             printf '%s\n' "$original" >> "$WORK/dirs"
           fi
         fi
@@ -729,6 +795,7 @@ write_manifest() {
     printf '%s\n' "$MANIFEST_HEADER"
     printf 'home\t%s\n' "$HOME"
     printf 'codex-home\t%s\n' "$CODEX_HOME_DIR"
+    printf 'claude-config\t%s\n' "$CLAUDE_DIR"
     printf 'repo\t%s\n' "$REPO_ROOT"
     if [ -s "$WORK/dirs" ]; then
       sort -u "$WORK/dirs" | while IFS= read -r dir; do
@@ -765,9 +832,22 @@ write_manifest() {
     if [ -f "$CLAUDE_FILE" ] && [ "$(block_status "$CLAUDE_FILE")" = "one" ]; then
       printf 'claude-block\t%s\n' "$CLAUDE_FILE"
     fi
+    if [ -s "$WORK/owned" ]; then
+      sort -u "$WORK/owned" | while IFS=$'\t' read -r owned_path owned_hash; do
+        [ -n "$owned_path" ] || continue
+        printf 'owned-file\t%s\t%s\n' "$owned_path" "$owned_hash"
+      done
+    fi
   } > "$tmp"
   mv "$tmp" "$MANIFEST"
 }
+
+if [ "$DO_RESTORE" -eq 1 ]; then
+  if [ "$DO_BACKUP_LOCAL" -eq 1 ] || [ "$DO_UNRIG" -eq 1 ] || [ "$DO_IMPORT" -eq 1 ] || [ "$DO_BACKUP" -eq 1 ] || [ "$DO_RELINK" -eq 1 ] || [ -n "$HOOKS_INTO" ]; then
+    die "--restore-local-skills 单独运行，不要和安装、备份或其他改写参数一起用"
+  fi
+  v2_restore_skills
+fi
 
 validate_repo
 check_manifest_slot
@@ -780,6 +860,8 @@ info "Codex skills：$CODEX_SKILLS"
 info "Claude 规则：$CLAUDE_FILE"
 info "Claude skills：$CLAUDE_SKILLS"
 
+v2_plan_backups
+
 if [ "$SKIP_CODEX_RULES" -eq 1 ]; then
   plan_line "不管理 Codex 规则：$CODEX_AGENTS"
 elif unsafe_dir "$CODEX_HOME_DIR"; then
@@ -788,15 +870,16 @@ else
   preflight_link codex-agents "$CODEX_AGENTS" "$SHARED" rules
 fi
 
-if unsafe_dir "$HOME/.claude"; then
+if unsafe_dir "$CLAUDE_DIR"; then
   :
 else
-  if unsafe_dir "$HOME/.claude/agent-kit"; then
+  if unsafe_dir "$CLAUDE_DIR/agent-kit"; then
     :
   else
     preflight_link claude-rules "$CLAUDE_RULES" "$SHARED" rules
   fi
   preflight_skills "$CLAUDE_SKILLS" claude-skill
+  preflight_skills "$CLAUDE_SKILLS" claude-skill "$REPO_ROOT/vendor/skills" "$VENDORED_SKILL_NAMES"
   preflight_retired "$CLAUDE_SKILLS" claude-skill
   preflight_claude_file
 fi
@@ -805,6 +888,7 @@ if unsafe_dir "$HOME/.agents"; then
   :
 else
   preflight_skills "$CODEX_SKILLS" codex-skill
+  preflight_skills "$CODEX_SKILLS" codex-skill "$REPO_ROOT/vendor/skills" "$VENDORED_SKILL_NAMES"
   preflight_retired "$CODEX_SKILLS" codex-skill
 fi
 
@@ -816,6 +900,7 @@ if [ "$DO_LEGACY" -eq 1 ]; then
     :
   else
     preflight_skills "$LEGACY_SKILLS" legacy-skill
+    preflight_skills "$LEGACY_SKILLS" legacy-skill "$REPO_ROOT/vendor/skills" "$VENDORED_SKILL_NAMES"
   fi
 fi
 
@@ -827,9 +912,12 @@ if [ "$DO_CURSOR" -eq 1 ]; then
     :
   else
     preflight_skills "$CURSOR_SKILLS" cursor-skill
+    preflight_skills "$CURSOR_SKILLS" cursor-skill "$REPO_ROOT/vendor/skills" "$VENDORED_SKILL_NAMES"
   fi
 fi
 
+v2_plan_fetched_skill
+v2_plan_user_hooks
 preflight_hooks
 
 if [ -s "$WORK/conflicts" ]; then
@@ -839,6 +927,7 @@ if [ -s "$WORK/conflicts" ]; then
 已有 AGENTS.md 或同名 skill 时，确认要替换后再加 --backup-and-link。
 已有普通文件 CLAUDE.md 时，确认要追加导入后再加 --import-into-existing。
 链接指向另一份带 agent-kit 标记的内容时，确认要改挂后再加 --relink。
+整份移走已有技能目录时，加 --backup-local-skills。默认不会移动。
 EOF
   exit 2
 fi
@@ -847,6 +936,8 @@ info "计划："
 cat "$WORK/plan.txt"
 
 if [ "$DRY" -eq 1 ]; then
+  v2_install_unrig
+  v2_print_superpowers
   info "这是预演，没有修改任何文件。"
   exit 0
 fi
@@ -854,6 +945,9 @@ fi
 PREV_CREATED=0
 load_old_manifest
 CREATED=$PREV_CREATED
+
+v2_fetch_manual
+v2_apply_backups
 
 apply_link codex-agents "$CODEX_AGENTS" "$SHARED"
 apply_link claude-rules "$CLAUDE_RULES" "$SHARED"
@@ -873,11 +967,34 @@ for name in $SKILL_NAMES; do
     apply_link "cursor-skill-$name" "$CURSOR_SKILLS/$name" "$REPO_ROOT/skills/$name"
   fi
 done
+for name in $VENDORED_SKILL_NAMES; do
+  apply_link "codex-skill-$name" "$CODEX_SKILLS/$name" "$REPO_ROOT/vendor/skills/$name"
+  apply_link "claude-skill-$name" "$CLAUDE_SKILLS/$name" "$REPO_ROOT/vendor/skills/$name"
+  if [ "$DO_LEGACY" -eq 1 ]; then
+    apply_link "legacy-skill-$name" "$LEGACY_SKILLS/$name" "$REPO_ROOT/vendor/skills/$name"
+  fi
+  if [ "$DO_CURSOR" -eq 1 ]; then
+    apply_link "cursor-skill-$name" "$CURSOR_SKILLS/$name" "$REPO_ROOT/vendor/skills/$name"
+  fi
+done
+fetched_dir=$(v2_fetched_dir)
+apply_link "codex-fetched" "$CODEX_SKILLS/$FETCHED_SKILL_NAME" "$fetched_dir"
+apply_link "claude-fetched" "$CLAUDE_SKILLS/$FETCHED_SKILL_NAME" "$fetched_dir"
+if [ "$DO_LEGACY" -eq 1 ]; then
+  apply_link "legacy-fetched" "$LEGACY_SKILLS/$FETCHED_SKILL_NAME" "$fetched_dir"
+fi
+if [ "$DO_CURSOR" -eq 1 ]; then
+  apply_link "cursor-fetched" "$CURSOR_SKILLS/$FETCHED_SKILL_NAME" "$fetched_dir"
+fi
 apply_claude
+v2_apply_user_hooks
 write_manifest
 apply_hooks
+v2_install_unrig
 
 info "完成。规则正文跟着仓库走，更新内容时在仓库里执行 git pull。增加或改名 skill 后要重新运行本脚本。"
+info "v2 不安装 dev 和 dev-*。编码流程用 Superpowers。work 仍负责汇报、整理、调研、巡检、答疑和取数。"
+v2_print_superpowers
 if [ "$DO_LEGACY" -eq 1 ]; then
   warn "已额外链接到 $LEGACY_SKILLS。当前 Codex 同时扫描这里和 $CODEX_SKILLS，同名 skill 可能出现两次。"
 fi
