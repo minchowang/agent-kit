@@ -25,7 +25,7 @@
 
 ## spec-kit
 
-<https://github.com/github/spec-kit>，适合重量级的规格驱动开发。agent-kit 的 spec 只写一份可验证的 SPEC，不替代它。
+<https://github.com/github/spec-kit>，适合重量级的规格驱动开发。agent-kit 的 dev-design 只写一份技术方案和可验证的验收，不替代它。
 
 2026-11-20 README 里的安装示例需要 Python 3.11+ 和 uv：
 

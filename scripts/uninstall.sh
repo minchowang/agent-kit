@@ -193,7 +193,7 @@ while IFS= read -r file; do
     rm "$file"
     info "已删除本工具创建的 $file"
   else
-    mv "$WORK/claude-stripped" "$file"
+    cat "$WORK/claude-stripped" > "$file"
     info "已从 $file 删除 agent-kit 导入块"
   fi
 done < "$WORK/claude-block"

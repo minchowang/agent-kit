@@ -1,0 +1,29 @@
+svg { background: #faf9f5; }
+.bg { fill: #faf9f5; }
+text { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; fill: #141413; font-size: 14px; }
+.title { font-size: 18px; font-weight: 600; }
+.subtitle, .note { font-size: 12px; fill: #73726c; }
+.label { font-size: 12px; fill: #3d3d3a; }
+.strong { font-weight: 600; }
+
+.node { fill: #f1efe8; stroke: #b4b2a9; stroke-width: 1.2; }
+.entry { fill: #ece9f7; stroke: #7c6bc4; }
+.process { fill: #e3f1ef; stroke: #3f8f85; }
+.control { fill: #f9e6df; stroke: #d0694a; }
+.store { fill: #efeeea; stroke: #8a8880; }
+
+.new { stroke: #3a8a55; stroke-width: 2.5; }
+.changed { stroke: #c08a1e; stroke-width: 2.5; }
+.untouched { opacity: 0.45; }
+
+.group { fill: none; stroke: #b4b2a9; stroke-width: 1; stroke-dasharray: 6 4; }
+.lane { fill: #f1efe8; stroke: none; }
+.lane-alt { fill: #faf9f5; stroke: none; }
+.lane-title { font-size: 13px; font-weight: 600; }
+.stage { fill: none; stroke: #3d3d3a; stroke-width: 1; stroke-dasharray: 2 3; }
+
+.flow { fill: none; stroke: #73726c; stroke-width: 1.4; marker-end: url(#arrow); }
+.ctrl { fill: none; stroke: #73726c; stroke-width: 1.4; stroke-dasharray: 4 3; marker-end: url(#arrow); }
+.read { fill: none; stroke: #73726c; stroke-width: 1.4; stroke-dasharray: 2 3; marker-end: url(#arrow); }
+.leader { fill: none; stroke: #b4b2a9; stroke-width: 1; }
+.arrowhead { fill: #73726c; }

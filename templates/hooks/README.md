@@ -10,6 +10,8 @@
 
 复制之后还要自己写验证命令。在项目里创建 `.agent-kit/verify-command`，只放一行命令。没有这个文件，也没有 `VERIFY_COMMAND` 时，Stop hook 放行。脚本解析失败、缺少 python3 或临时目录不可用时也放行，避免把会话卡死。验证命令自己失败时才会拦住结束。
 
+要让交付文档每次结束前都过一遍检查，把 doc-check 写进 `.agent-kit/verify-command`，示例见 `verify-command.example`。它只查最近改过的文档，有问题时 Stop hook 拦住结束，agent 会按输出修改后再结束。
+
 这不是安全闸门。Codex 的文档写明：`PreToolUse` 出错、超时或返回坏掉的响应时，工具调用仍可能继续。Cursor 的权限类 hook 在崩溃、超时或非 2 退出码时默认放行，除非那一条设了 `failClosed`。Claude Code 的 Stop hook 连续拦住大约 8 次且中间没有工具调用时，也会放行；可用 `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` 调整。
 
 ## Claude Code

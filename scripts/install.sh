@@ -33,6 +33,8 @@ usage() {
   --backup-and-link          已有 AGENTS.md 或同名 skill 时，先移走备份，再建立链接。
                              也用于移走符号链接形式的 CLAUDE.md，再新建导入文件。
   --relink                   已有链接指向另一份带本工具标记的规则或 skill 时，改指当前仓库。
+  --skip-codex-rules         不管理 Codex 的全局 AGENTS.md。它已经是你自己维护的文件或链接时用，
+                             共享规则改由你在那份文件里引用。
   --legacy-codex-skills      额外链接到 $CODEX_HOME/skills。当前 Codex 仍会扫描这里，
                              可能和 $HOME/.agents/skills 里的同名 skill 同时出现。
   --cursor-skills            额外链接到 $HOME/.cursor/skills。Cursor 已经会读
@@ -52,6 +54,7 @@ DO_BACKUP=0
 DO_RELINK=0
 DO_LEGACY=0
 DO_CURSOR=0
+SKIP_CODEX_RULES=0
 DRY=0
 HOOKS_INTO=""
 
@@ -85,6 +88,10 @@ while [ $# -gt 0 ]; do
       ;;
     --cursor-skills)
       DO_CURSOR=1
+      shift
+      ;;
+    --skip-codex-rules)
+      SKIP_CODEX_RULES=1
       shift
       ;;
     --hooks-into)
@@ -204,6 +211,10 @@ backup_path_for() {
   local path=$1
   local stamp dest n
   stamp=$(date +%Y%m%d%H%M%S).$$
+  if [ "$(basename "$(dirname "$path")")" = "skills" ]; then
+    ensure_dir "$(dirname "$(dirname "$path")")/agent-kit-backups"
+    path="$(dirname "$(dirname "$path")")/agent-kit-backups/$(basename "$path")"
+  fi
   dest="${path}.agent-kit-bak.${stamp}"
   n=0
   while [ -e "$dest" ] || [ -L "$dest" ]; do
@@ -426,13 +437,20 @@ preflight_retired() {
 apply_retired() {
   local key=$1
   local dest=$2
-  local name action
+  local name action backup
   action=$(get_action "$key")
   [ "$action" = "retire" ] || return 0
   name=$(basename "$dest")
   if [ -L "$dest" ] && managed_retired_link "$dest" "$name"; then
     rm "$dest"
     info "已移除本工具管理的旧链接：$dest"
+    backup=$(awk -F '\t' -v p="$dest" '$1 == p { b = $2 } END { print b }' "$WORK/backups")
+    if [ -n "$backup" ] && { [ -e "$backup" ] || [ -L "$backup" ]; }; then
+      mv "$backup" "$dest"
+      awk -F '\t' -v p="$dest" '$1 != p' "$WORK/backups" > "$WORK/backups.next"
+      mv "$WORK/backups.next" "$WORK/backups"
+      info "已放回当初移走的同名内容：$dest"
+    fi
   else
     die "旧链接在执行前变了，已停止：$dest"
   fi
@@ -442,8 +460,20 @@ symlink_ancestor() {
   local path=$1
   local cur
   cur=$(dirname "$path")
-  while [ "$cur" != "/" ] && [ "$cur" != "." ]; do
+  while [ "$cur" != "$HOOKS_INTO" ] && [ "$cur" != "/" ] && [ "$cur" != "." ]; do
     if [ -L "$cur" ]; then
+      return 0
+    fi
+    cur=$(dirname "$cur")
+  done
+  return 1
+}
+
+file_ancestor() {
+  local cur
+  cur=$(dirname "$1")
+  while [ "$cur" != "$HOOKS_INTO" ] && [ "$cur" != "/" ] && [ "$cur" != "." ]; do
+    if [ -e "$cur" ] && [ ! -d "$cur" ]; then
       return 0
     fi
     cur=$(dirname "$cur")
@@ -461,6 +491,10 @@ plan_hook_file() {
   fi
   if symlink_ancestor "$dest"; then
     plan_line "跳过，上级是符号链接：$dest"
+    return 0
+  fi
+  if file_ancestor "$dest"; then
+    plan_line "跳过，上级被文件占用：$dest"
     return 0
   fi
   plan_line "复制示例：$dest"
@@ -491,6 +525,10 @@ copy_hook_file() {
   fi
   if symlink_ancestor "$dest"; then
     warn "跳过，上级是符号链接：$dest"
+    return 0
+  fi
+  if file_ancestor "$dest"; then
+    warn "跳过，上级被文件占用：$dest"
     return 0
   fi
   parent=$(dirname "$dest")
@@ -581,6 +619,11 @@ load_old_manifest() {
           if safe_under "$original" "$HOME" || safe_under "$original" "$CODEX_HOME_DIR"; then
             printf '%s\n' "$original" >> "$WORK/dirs"
           fi
+        fi
+        ;;
+      link)
+        if [ -n "${original:-}" ] && [ -n "${backup:-}" ]; then
+          printf '%s\t%s\n' "$original" "$backup" >> "$WORK/old-links"
         fi
         ;;
       claude-created)
@@ -699,6 +742,17 @@ write_manifest() {
         printf 'link\t%s\t%s\n' "$dest" "$expected"
       done < "$WORK/links"
     fi
+    if [ -s "$WORK/old-links" ]; then
+      while IFS=$'\t' read -r dest expected; do
+        [ -n "$dest" ] || continue
+        if [ -s "$WORK/links" ] && awk -F '\t' -v d="$dest" '$1 == d { found = 1 } END { exit !found }' "$WORK/links"; then
+          continue
+        fi
+        if is_same_link "$dest" "$expected"; then
+          printf 'link\t%s\t%s\n' "$dest" "$expected"
+        fi
+      done < "$WORK/old-links"
+    fi
     if [ -s "$WORK/backups" ]; then
       sort -u "$WORK/backups" | while IFS=$'\t' read -r original backup; do
         [ -n "$original" ] || continue
@@ -726,7 +780,9 @@ info "Codex skills：$CODEX_SKILLS"
 info "Claude 规则：$CLAUDE_FILE"
 info "Claude skills：$CLAUDE_SKILLS"
 
-if unsafe_dir "$CODEX_HOME_DIR"; then
+if [ "$SKIP_CODEX_RULES" -eq 1 ]; then
+  plan_line "不管理 Codex 规则：$CODEX_AGENTS"
+elif unsafe_dir "$CODEX_HOME_DIR"; then
   :
 else
   preflight_link codex-agents "$CODEX_AGENTS" "$SHARED" rules
@@ -818,8 +874,8 @@ for name in $SKILL_NAMES; do
   fi
 done
 apply_claude
-apply_hooks
 write_manifest
+apply_hooks
 
 info "完成。规则正文跟着仓库走，更新内容时在仓库里执行 git pull。增加或改名 skill 后要重新运行本脚本。"
 if [ "$DO_LEGACY" -eq 1 ]; then

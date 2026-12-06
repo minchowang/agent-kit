@@ -1,0 +1,6 @@
+@startuml
+participant "order-api" as O
+participant "delivery-service" as D #efeeea
+O -> D : QueryEta【增】
+D --> O : estimated_delivery_at
+@enduml
