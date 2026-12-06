@@ -45,6 +45,17 @@
           "path": "pstack/skills/interrogate"
         }
       ]
+    },
+    {
+      "id": "humanizer-zh",
+      "repo": "https://github.com/op7418/Humanizer-zh.git",
+      "ref": "main",
+      "skills": [
+        {
+          "name": "humanizer-zh",
+          "path": "."
+        }
+      ]
     }
   ]
 }
