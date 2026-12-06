@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""检查交付文档里机械可查的问题，有问题时退出码为 1。
+"""检查交付文档的工程硬伤与图样式（默认只拦硬错误，加 --strict 开启严苛文风检查），有问题时退出码为 1。
 
-用法：python3 scripts/doc-check.py [--recent 分钟] [--no-external] <文件或目录>...
+用法：python3 doc-check.py [--strict] [--recent 分钟] [--no-external] <文件或目录>...
 目录只检查其中的 DESIGN.md，跳过以点开头的目录（例如 .last）。
 也可以直接检查 .mmd、.svg、.puml 和 .board.json；检查 DESIGN.md 时一并检查同级 diagrams/ 里的图是否用了统一样式。
 显式给出的路径必须存在。目录扫描或时间过滤没有命中文件时，报告检查了 0 个文件。
@@ -540,7 +540,10 @@ def mermaid_syntax(found, path):
         BROKEN.add("mmdc")
 
 
-def check(path, use_external=True):
+STRICT_RULES = {"元话语", "中文夹半角标点", "标题编号", "标题破折号", "状态行"}
+
+
+def check(path, use_external=True, strict=False):
     if path.endswith(DIAGRAM_EXT):
         found = check_diagram(path)
         if use_external and path.endswith(".mmd"):
@@ -555,30 +558,34 @@ def check(path, use_external=True):
     tracked = tracked_lines(lines) if kind == "DESIGN.md" else set()
     for no, line in enumerate(lines, 1):
         for name, pattern in RULES:
+            if not strict and name in STRICT_RULES:
+                continue
             if name == "状态行" and no in tracked:
                 continue
             m = pattern.search(inline[no - 1] if name == "空表格行" else line)
             if m:
                 found.append((no, name, m.group(0)))
-    contrast = CONTRAST.findall("\n".join(lines))
-    if len(contrast) > 2:
-        found.append((0, "不是X而是Y", f"出现 {len(contrast)} 次"))
-    if SKELETON.search("\n".join(lines)):
-        found.append((0, "首先其次最后", "按内容本身的顺序写，不套「首先……其次……最后」"))
-    for no, line in enumerate(lines, 1):
-        if not line.lstrip().startswith("|") and len(BOLD.findall(line)) > 1:
-            found.append((no, "加粗过多", "一段话最多加粗一处"))
-    bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
-    if len(bold) >= 3:
-        found.append((bold[0], "加粗冒号排比", f"{len(bold)} 行"))
+    if strict:
+        contrast = CONTRAST.findall("\n".join(lines))
+        if len(contrast) > 2:
+            found.append((0, "不是X而是Y", f"出现 {len(contrast)} 次"))
+        if SKELETON.search("\n".join(lines)):
+            found.append((0, "首先其次最后", "按内容本身的顺序写，不套「首先……其次……最后」"))
+        for no, line in enumerate(lines, 1):
+            if not line.lstrip().startswith("|") and len(BOLD.findall(line)) > 1:
+                found.append((no, "加粗过多", "一段话最多加粗一处"))
+        bold = [no for no, line in enumerate(lines, 1) if BOLD_COLON.match(line)]
+        if len(bold) >= 3:
+            found.append((bold[0], "加粗冒号排比", f"{len(bold)} 行"))
     accept, reject = vocab(folder)
-    check_labels(found, lines, accept)
+    if strict:
+        check_labels(found, lines, accept)
     for no, line in enumerate(lines, 1):
         for word in reject:
             m = word.search(line)
             if m:
                 found.append((no, "禁用词", m.group(0)))
-    if kind != "DESIGN.md":
+    if strict and kind != "DESIGN.md":
         check_length(found, inline)
     for no, line in enumerate(lines, 1):
         if line.startswith("#"):
@@ -617,13 +624,15 @@ def collect(args, recent):
 
 
 def main(argv):
-    recent, use_external, args = 0, True, []
+    recent, use_external, strict, args = 0, True, False, []
     it = iter(argv)
     for arg in it:
         if arg == "--recent":
             recent = int(next(it, "0"))
         elif arg == "--no-external":
             use_external = False
+        elif arg == "--strict":
+            strict = True
         elif arg in ("-h", "--help"):
             print(__doc__.strip())
             return 0
@@ -643,7 +652,7 @@ def main(argv):
         return 0
     for path in files:
         try:
-            results = check(path, use_external)
+            results = check(path, use_external, strict=strict)
         except VocabError as exc:
             print(f"doc-check：词表写错了，{exc}", file=sys.stderr)
             return 2

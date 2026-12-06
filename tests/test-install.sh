@@ -231,12 +231,14 @@ done
 grep -q 'references/lark.md' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 references/lark.md"
 grep -q 'scripts/render.py' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 scripts/render.py"
 python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/clean.md" >/dev/null || fail "doc-check 不应拦住干净文档"
-if python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
-  fail "doc-check 应拦住带痕迹的文档"
+if python3 "$ROOT/skills/report/scripts/doc-check.py" --strict --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
+  fail "doc-check --strict 应拦住带痕迹的文档"
 fi
 for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 首先其次最后 加粗过多 加粗冒号排比 空章节 段落过长; do
-  grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check 没有发现：$item"
+  grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check --strict 没有发现：$item"
 done
+printf '# 正常文档\n\n这段包含 **一处** 和 **两处** 加粗，但没有硬伤。\n' > "$BASE/relaxed.md"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$BASE/relaxed.md" >/dev/null || fail "默认模式不应因文风加粗误报"
 ok "doc-check 区分干净文档和带痕迹的文档"
 python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-ok" >/dev/null 2>&1 || fail "doc-check 不应拦住结构完整的技术方案"
 if python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
@@ -253,10 +255,10 @@ for item in 方案缺图 场景缺图; do
   grep -q "\[$item\]" "$BASE/doc-check-bare.out" || fail "doc-check 没有发现：$item"
 done
 printf '# 编号\n\n| 切片 | 内容 |\n| --- | --- |\n| S1 主路径 | 下单 |\n| S2 页面 | 展示 |\n| S4 兼容 | 旧数据 |\n\n任务 T01 已合入。\n\nT12 待评审。\n' > "$BASE/ids.md"
-python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$BASE/ids.md" > "$BASE/ids.out" 2>&1 && fail "doc-check 应拦住切片和任务编号"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --strict --no-external "$BASE/ids.md" > "$BASE/ids.out" 2>&1 && fail "doc-check --strict 应拦住切片和任务编号"
 [ "$(grep -c '\[编号标签\]' "$BASE/ids.out")" -ge 5 ] || fail "doc-check 没有拦全 S1、S2、S4、T01、T12"
 printf '# 术语\n\n指标 P99 和 P0 告警，S3 存储，C4 容器层，L1 缓存，UTF-8 和 UTF-16，SHA-256，2026 年 Q3 的 D1 留存，版本 `v2`。\n\n- R1：超时重试。\n\n需求 AC-1 和 AC-2 都要覆盖。\n' > "$BASE/terms.md"
-python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$BASE/terms.md" > "$BASE/terms.out" 2>&1 || true
+python3 "$ROOT/skills/report/scripts/doc-check.py" --strict --no-external "$BASE/terms.md" > "$BASE/terms.out" 2>&1 || true
 for item in R1 AC-1 AC-2; do
   grep -q "\[编号标签\] $item" "$BASE/terms.out" || fail "doc-check 没有拦住编号 $item"
 done
@@ -268,7 +270,7 @@ mkdir -p "$vocab_dir/.doc-check" "$vocab_dir/docs"
 printf 'R\\d\n' > "$vocab_dir/.doc-check/accept.txt"
 printf '赋能\n' > "$vocab_dir/.doc-check/reject.txt"
 printf '# 地域\n\n部署在 R1 和 R2 两个地域，这次要赋能业务。\n\n<!-- doc-check-disable 编号标签 -->\n\n| 旧编号 | 含义 |\n| --- | --- |\n| AC-1 | 历史验收 |\n| AC-2 | 历史验收 |\n\n<!-- doc-check-enable -->\n\n需求 B1 和 B2。\n' > "$vocab_dir/docs/a.md"
-python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$vocab_dir/docs/a.md" > "$BASE/vocab.out" 2>&1 || true
+python3 "$ROOT/skills/report/scripts/doc-check.py" --strict --no-external "$vocab_dir/docs/a.md" > "$BASE/vocab.out" 2>&1 || true
 grep -q '\[禁用词\] 赋能' "$BASE/vocab.out" || fail "项目 reject.txt 没有生效"
 grep -q '\[编号标签\] R1' "$BASE/vocab.out" && fail "项目 accept.txt 没有生效"
 grep -q '\[编号标签\] AC-1' "$BASE/vocab.out" && fail "doc-check-disable 没有生效"

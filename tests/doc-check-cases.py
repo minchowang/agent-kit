@@ -41,7 +41,7 @@ def run(text, name="DESIGN.md", files=None):
             os.makedirs(os.path.dirname(full), exist_ok=True)
             open(full, "w", encoding="utf-8").write(content)
         open(path, "w", encoding="utf-8").write(text)
-        out = subprocess.run([sys.executable, CHECK, "--no-external", path], capture_output=True, text=True)
+        out = subprocess.run([sys.executable, CHECK, "--strict", "--no-external", path], capture_output=True, text=True)
         return out.returncode, out.stdout + out.stderr
 
 
