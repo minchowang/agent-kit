@@ -1,6 +1,0 @@
-stateDiagram-v2
-  [*] --> PROCESSING: CreateRefund
-  PROCESSING --> SUCCEEDED: 回调成功或查询成功
-  PROCESSING --> FAILED: 回调失败或查询失败
-  FAILED --> [*]: order-api 消费 FAILED 后释放
-  SUCCEEDED --> [*]

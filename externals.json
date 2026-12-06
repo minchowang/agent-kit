@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "cache_dir": "~/.agents/externals",
+  "target_skills_dir": "~/.agents/skills",
+  "sources": [
+    {
+      "id": "mattpocock-skills",
+      "repo": "https://github.com/mattpocock/skills.git",
+      "ref": "main",
+      "skills": [
+        {
+          "name": "grilling",
+          "path": "skills/productivity/grilling"
+        },
+        {
+          "name": "grill-me",
+          "path": "skills/productivity/grill-me"
+        },
+        {
+          "name": "handoff",
+          "path": "skills/productivity/handoff"
+        }
+      ]
+    },
+    {
+      "id": "pstack",
+      "repo": "https://github.com/cursor/plugins.git",
+      "ref": "main",
+      "sparse_subdir": "pstack",
+      "skills": [
+        {
+          "name": "poteto-mode",
+          "path": "pstack/skills/poteto-mode"
+        },
+        {
+          "name": "how",
+          "path": "pstack/skills/how"
+        },
+        {
+          "name": "why",
+          "path": "pstack/skills/why"
+        },
+        {
+          "name": "blast-radius",
+          "path": "pstack/skills/blast-radius"
+        },
+        {
+          "name": "interrogate",
+          "path": "pstack/skills/interrogate"
+        },
+        {
+          "name": "unslop",
+          "path": "pstack/skills/unslop"
+        }
+      ]
+    }
+  ]
+}

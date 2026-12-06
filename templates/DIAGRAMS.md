@@ -63,6 +63,6 @@ classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c
 
 ## 发布协作文档
 
-保留图的源文件。按目标平台的适配说明写入可编辑图，读回节点和预览，确认文字、连线和可编辑性；回报文档链接。平台只支持静态图片时说明限制。飞书的写入、导出和检查步骤见[飞书画板](../platforms/feishu/diagrams.md)。
+保留图的源文件。按目标平台的适配说明写入可编辑图，读回节点和预览，确认文字、连线和可编辑性；回报文档链接。平台只支持静态图片时说明限制。Lark / 飞书的写入、导出和检查步骤见[Lark 画板](../platforms/lark/diagrams.md)。
 
 C4 的分层改写自 Simon Brown 的 C4 模型：<https://c4model.com>。
