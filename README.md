@@ -30,9 +30,22 @@ ls -l "$HOME/.agents/skills"
 ls -l "$HOME/.claude/skills"
 ```
 
-前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex 读 `$HOME/.agents/skills`。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。Cursor 也会读 `$HOME/.agents/skills`，本地一般不必再加 `--cursor-skills`。
+前两个应指向本仓库的 `shared/AGENTS.md`。skills 应出现在 `$HOME/.agents/skills` 和 `$HOME/.claude/skills`。Codex、Cursor 和 Antigravity（`agy`）直接读 `$HOME/.agents/skills`，Antigravity 也可在 `~/.gemini/config/skills.json` 显式指向该目录。Claude Code 读 `$HOME/.claude/skills`，用 `/名称` 调用。
 
-在 Claude Code 的命令菜单里查找 `/dev` 和 `/work`，在 Codex 的 `/skills` 或 Cursor 的 Agent skills 列表里核对同名条目。
+本机如果已有独立的同步脚本维护 `~/.claude/skills` 镜像和冷库，让 `agent-kit` 只维护 `~/.agents/skills` 真身，其余客户端的软链交给本机同步脚本独占，避免两边对同一软链冲突。
+
+在 Claude Code 的命令菜单里查找 `/dev` 和 `/work`，在 Codex 的 `/skills`、Antigravity 或 Cursor 的 Agent skills 列表里核对同名条目。
+
+### 四层开放解耦
+
+本仓库只负责通用研发与工作流骨架，每一层都对外开放，不绑定具体产品：
+
+| 层级 | 开放约定 | 替换方式 |
+| --- | --- | --- |
+| 宿主与指挥塔层 | 优先承接当前 ADE 或编辑器的原生编排与工作区能力；无外部宿主时退回标准 `git worktree` | 切换宿主官方 skill 并改本机规则，本仓库不改 |
+| 模型引擎层 | 按统筹终审、实现验证、大上下文调研分工 | 具体模型映射写在本机配置 |
+| 通用方法论层 | 对外只暴露 `dev` 与 `work` 两个总入口；外部做法按 `UPSTREAM.md` 吸收并用 `scripts/upstream-diff.py` 跟踪 | 多上游独立对照，按需吸收 |
+| 业务与平台层 | 通过 `shared/business-context.md` 与 `~/.agents/agent-kit.local.md` 接入业务 skill 和内部平台工具 | 更换业务或环境时整层替换 |
 
 卸载：
 

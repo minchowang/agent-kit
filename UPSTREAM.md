@@ -105,14 +105,29 @@ obra/superpowers、addyosmani/agent-skills、anthropics 的几个仓库等来源
 | statechart、typescript-best-practices、benchmark-checklist、形式化验证和 maintain 系列、make-bot-ui、ketchup、teach、bro | 和具体技术栈或单一场景绑定，用到时你自己点名装 |
 | 其余 playbook：bug-fix、feature、investigation、refactoring、perf-issue、runtime-forensics 等 | 流程由 dev 各命令承担，其中的原则已按上面各节吸收 |
 
+## mattpocock-skills
+
+- 仓库：https://github.com/mattpocock/skills
+- 路径：skills
+- 提交：`c31e1691f9d22911b0819d8bf8e4624fdf190a9f`
+- 许可：MIT，Copyright (c) 2026 Matt Pocock，全文在 `third_party/mattpocock-skills/LICENSE`
+
+| 上游文件 | blob | 改写进了 |
+| --- | --- | --- |
+| `skills/productivity/grilling/SKILL.md` | `692b3210bcb2cfc964038c543634898fd20fe0ae` | `dev-explore` 第 2 步：设计树前沿分轮追问，前置已定时一次问全前沿并附默认建议，事实自己查、决策留给用户 |
+| `skills/productivity/handoff/SKILL.md` | `d71825f2bcfb10e2f60ef00866952c9d28213584` | `dev`「交付目录」：跨会话交接标明时间戳与状态可能漂移提醒、引用已有产物不复抄、附建议 skill 并脱敏 |
+
 ## 怎么对照上游
 
 只在你要求时手动运行，脚本只打印报告，不改文件：
 
 ```bash
-python3 scripts/upstream-diff.py
+python3 scripts/upstream-diff.py --list
+python3 scripts/upstream-diff.py                                    # 对照所有已登记上游
+python3 scripts/upstream-diff.py --source pstack                    # 只对照单个上游
+python3 scripts/upstream-diff.py --source mattpocock-skills --local-repo /path/to/repo  # 弱网/离线对照本地克隆
 ```
 
-默认对照上游 `main`，也可以传一个提交。报告列出登记文件的 diff 和上游新增、删除的 skill。读完决定改哪些本地步骤；改完把上面的提交、版本和每行的 blob 换成新值，和改动放在同一个提交里。想定期提醒时，由仓库外的定时任务只跑这条命令并把报告发给你。
+默认对照每个上游的 `main`（或该节登记的 `- 分支：`），也可以传 `--ref <ref>`。报告列出登记文件的 diff 和上游新增、删除的 skill。读完决定改哪些本地步骤；改完把上面的提交、版本和每行的 blob 换成新值，和改动放在同一个提交里。想定期提醒时，由仓库外的定时任务只跑这条命令并把报告发给你。
 
 吸收别的来源时照同一个办法：改写进骨架里的那一步，就地写出处；更新频繁、需要对照的来源，在这里加一节登记提交和 blob。

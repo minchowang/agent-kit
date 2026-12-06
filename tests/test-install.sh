@@ -298,6 +298,8 @@ mkdir -p "$up_bad/scripts"
 cp "$ROOT/scripts/upstream-diff.py" "$up_bad/scripts/"
 sed 's/| `pstack\/skills\/how\/SKILL.md` | `\([0-9a-f]\{7\}\)[0-9a-f]*`/| `pstack\/skills\/how\/SKILL.md` | `\1`/' "$ROOT/UPSTREAM.md" > "$up_bad/UPSTREAM.md"
 python3 -c 'import runpy,sys; runpy.run_path(sys.argv[1], run_name="x")["parse_record"]()' "$up_bad/scripts/upstream-diff.py" >/dev/null 2>&1 && fail "UPSTREAM.md 登记行格式不对时应报错"
+up_sources=$(python3 -c 'import runpy,sys; m=runpy.run_path(sys.argv[1], run_name="x"); print(len(m["parse_records"]()))' "$ROOT/scripts/upstream-diff.py") || fail "多上游 parse_records 解析失败"
+[ "$up_sources" -ge 2 ] || fail "UPSTREAM.md 应至少登记 2 个上游来源"
 grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
 last_dir="$BASE/doc-check last"
 mkdir -p "$last_dir/.last"
@@ -341,7 +343,8 @@ ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片
 cc_repo="$BASE/change check repo"
 mkdir -p "$cc_repo"
 cc_git() { git -C "$cc_repo" -c user.email=t@example.com -c user.name=t "$@"; }
-cc_git init -q -b main
+cc_git init -q
+cc_git symbolic-ref HEAD refs/heads/main
 printf '{"dependencies": {"axios": "^0.27.2", "lodash": "^4.17.0"}}\n' > "$cc_repo/package.json"
 printf 'syntax = "proto3";\nmessage Order {\n  int64 id = 1;\n  string name = 2;\n}\n' > "$cc_repo/api.proto"
 printf 'CREATE TABLE dw.orders (\n  order_id BIGINT,\n  note STRING\n) PARTITIONED BY (dt STRING);\n' > "$cc_repo/t.sql"
