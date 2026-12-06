@@ -50,6 +50,20 @@ python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/
 
 生态标准分发同样开箱支持：仓库已含 `.claude-plugin/marketplace.json`，且 `skills/diagram` 与 `skills/report` 均符合 `agentskills.io` 自包含结构，可直接通过 `npx skills`、Claude Marketplace、Codex、Antigravity（`agy`）或 Cursor 加载。
 
+## 场景速查（零冲突全链路）
+
+外部仅精选 7 个相互正交、无总路由抢权的原子 skill，配合内置的 `diagram` 与 `report` 覆盖端到端开发：
+
+| 研发阶段 | 直接调用的 Skill | 来源 |
+| --- | --- | --- |
+| 需求模糊，逼清边界与决策树 | `grill-me` / `grilling` | `mattpocock-skills` |
+| 改老代码前摸清调用链与历史背景 | `how` / `why` | `pstack` |
+| 评估改动爆炸半径，防改爆上下游 | `blast-radius` | `pstack` |
+| 提 MR 前对抗挑刺，消灭隐蔽缺陷 | `interrogate` | `pstack` |
+| 画架构/时序/泳道/血缘图与发 Lark 画板 | `diagram` | 本仓库内置 |
+| 写日报/周报、技术评审方案与去 AI 味检查 | `report` | 本仓库内置 |
+| 长会话换线程或切模型无损交接 | `handoff` | `mattpocock-skills` |
+
 ## 内置的两个自包含 Skill
 
 ### `diagram`：技术画图与 Lark 可编辑画板

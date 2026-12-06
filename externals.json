@@ -29,10 +29,6 @@
       "sparse_subdir": "pstack",
       "skills": [
         {
-          "name": "poteto-mode",
-          "path": "pstack/skills/poteto-mode"
-        },
-        {
           "name": "how",
           "path": "pstack/skills/how"
         },
@@ -47,10 +43,6 @@
         {
           "name": "interrogate",
           "path": "pstack/skills/interrogate"
-        },
-        {
-          "name": "unslop",
-          "path": "pstack/skills/unslop"
         }
       ]
     }
