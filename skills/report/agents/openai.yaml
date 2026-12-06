@@ -1,0 +1,7 @@
+interface:
+  display_name: "工程报告与方案写作"
+  short_description: "起草周报/日报、技术评审方案、排障与复盘报告，并做去 AI 味检查"
+  default_prompt: "使用 $report 按统一工程写作规范起草报告或技术方案。"
+
+policy:
+  allow_implicit_invocation: true

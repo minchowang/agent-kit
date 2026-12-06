@@ -1,6 +1,9 @@
 ---
 name: diagram
 description: 技术画图与协作画板发布：绘制架构图、流程图、时序图、状态图、泳道图、数据血缘图、ER 图和 C4 图；按统一色板与样式输出 ASCII、Mermaid、PlantUML 或 SVG/PNG，并支持发布为 Lark 可编辑画板与节点校验。用户要求画架构图、画时序图、画泳道图、画血缘图、渲染图、把图写进飞书/Lark 文档画板时使用。
+license: MIT
+metadata:
+  version: "1.0.0"
 ---
 
 # 技术画图与画板发布
@@ -17,31 +20,30 @@ description: 技术画图与协作画板发布：绘制架构图、流程图、�
 
 只需纯文字或一张简单表格就能说清时不用强行画图；需要统计图表或报表大盘时直接走取数/BI 工具。
 
-## 路径定位
+## 包内资源（100% 自包含）
 
-下文的 `<kit>` 指本 skill 真实路径往上两级的仓库根目录（`~/.agents/skills/diagram/../..`）：
+所有路径相对于本 skill 目录（`SKILL_ROOT`）：
 
-- 画法、格式选型与统一样式规范：`<kit>/templates/DIAGRAMS.md`
-- 统一色板与骨架：`<kit>/templates/diagrams/`（`mermaid.json`、`style.css`、`skeleton.svg`、`whiteboard.json`）
-- 渲染脚本：`<kit>/scripts/render-diagram.py`
-- 样式与写法检查：`<kit>/scripts/doc-check.py`
-- Lark 画板适配与 PlantUML 预检：`<kit>/platforms/lark/diagrams.md`、`<kit>/platforms/lark/check-plantuml.sh`
+- `references/guide.md`：格式选型、画法、统一样式类、泳道图与血缘图规范
+- `references/lark.md`：Lark 可编辑画板写入、节点回读与预览核对
+- `scripts/render.py`：按统一色板渲染 `.mmd` / `.svg` 为 `.svg` 与 `.png`
+- `scripts/check-plantuml.sh`：Lark 发布前 PlantUML 语法与字体预检
+- `assets/`：`mermaid.json`、`style.css`、`skeleton.svg`、`whiteboard.json`
 
 ## 步骤
 
-1. **先读规范**：开工前读 `<kit>/templates/DIAGRAMS.md`，确定采用 ASCII、Mermaid、PlantUML 还是 SVG。
+1. **先读规范**：读 `references/guide.md`，确定采用 ASCII、Mermaid、PlantUML 还是 SVG。
 2. **只画已核实的关系**：每条连线对应真实代码、配置、表或接口证据；未实现部分标「计划」。单图只放一个视角，节点超过 15 个拆成多张并用同名节点串起来。
 3. **严守统一样式**：
-   - Mermaid 不写 `%%{init}%%`，节点分类只用 `DIAGRAMS.md` 规定的 `classDef`。
-   - 手写 SVG 从 `<kit>/templates/diagrams/skeleton.svg` 起步，只写几何与类名，不写行内 `style` 或色板外颜色。
+   - Mermaid 不写 `%%{init}%%`，节点分类只用 `references/guide.md` 规定的 `classDef`。
+   - 手写 SVG 从 `assets/skeleton.svg` 起步，只写几何与类名，不写行内 `style` 或色板外颜色。
 4. **渲染与自检**：
    ```bash
-   python3 <kit>/scripts/render-diagram.py <图文件或目录>
-   python3 <kit>/scripts/doc-check.py --no-external <文档或图目录>
+   python3 <SKILL_ROOT>/scripts/render.py <图文件或目录>
    ```
    导出后检查文字是否截断或重叠、箭头方向与图例是否完整。
 5. **发布到 Lark 画板（仅在用户要求时执行）**：
-   - 读 `<kit>/platforms/lark/diagrams.md`；发布 PlantUML 前先跑 `bash <kit>/platforms/lark/check-plantuml.sh <file.puml>`。
+   - 读 `references/lark.md`；发布 PlantUML 前先跑 `bash <SKILL_ROOT>/scripts/check-plantuml.sh <file.puml>`。
    - 覆盖已有画板或写入目标文档前先向用户确认；写入后导出节点与预览图核对，确保没有退化成不可编辑图片。
 
 ## 可验证输出

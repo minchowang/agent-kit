@@ -107,7 +107,7 @@ expect_code() {
 stage_repo() {
   local dest=$1
   mkdir -p "$dest"
-  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/platforms" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
+  cp -R "$ROOT/scripts" "$ROOT/skills" "$ROOT/shared" "$ROOT/templates" "$ROOT/.claude-plugin" "$ROOT/externals.json" "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$dest/"
   chmod +x "$dest/scripts/install.sh" "$dest/scripts/uninstall.sh"
 }
 
@@ -171,10 +171,10 @@ import re
 docs = sorted((root / "skills").glob("*/SKILL.md")) + sorted((root / "skills").glob("*/references/*.md")) + sorted((root / "templates").glob("*.md")) + [root / "shared" / "AGENTS.md"]
 for path in docs:
     text = path.read_text(encoding="utf-8")
-    for ref in sorted(set(re.findall(r"`((?:templates|scripts)/[\w./-]+\.\w+)`", text))):
-        if not (root / ref).exists():
-            errors.append(f"{path.relative_to(root)} 引用了不存在的 {ref}")
     skill_dir = path.parent if path.name == "SKILL.md" else path.parent.parent
+    for ref in sorted(set(re.findall(r"`((?:templates|scripts|assets)/[\w./-]+\.\w+)`", text))):
+        if not ((skill_dir / ref).exists() or (root / ref).exists()):
+            errors.append(f"{path.relative_to(root)} 引用了不存在的 {ref}")
     for ref in sorted(set(re.findall(r"`(references/[\w./-]+\.md)`", text))):
         if not (skill_dir / ref).exists():
             errors.append(f"{path.relative_to(root)} 引用了不存在的 {ref}")
@@ -189,8 +189,6 @@ if errors:
 print("frontmatter ok")
 PY
 ok "skill frontmatter"
-python3 "$ROOT/tests/backfill-acceptance.py" || fail "回溯验收示例结果错误"
-ok "回溯验收示例"
 
 grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少标记"
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
@@ -217,31 +215,31 @@ fi
 if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
   fail "共享规则不应使用 IMPORTANT"
 fi
-for hub in work diagram; do
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["plugins"][0]["skills"]==["./skills/diagram","./skills/report"]' "$ROOT/.claude-plugin/marketplace.json" || fail "marketplace.json 校验失败"
+for hub in diagram report; do
   if grep -q 'disable-model-invocation' "$ROOT/skills/$hub/SKILL.md"; then
     fail "$hub 应保留自动触发"
   fi
   grep -q 'allow_implicit_invocation: true' "$ROOT/skills/$hub/agents/openai.yaml" || fail "$hub 应允许 Codex 隐式调用"
 done
-for item in report digest research watch oncall data; do
-  [ -f "$ROOT/skills/work/references/$item.md" ] || fail "work 缺少 references/$item.md"
-  grep -q "references/$item.md" "$ROOT/skills/work/SKILL.md" || fail "work 没有列出 references/$item.md"
+for item in weekly-report tech-design writing-style; do
+  [ -f "$ROOT/skills/report/references/$item.md" ] || fail "report 缺少 references/$item.md"
 done
-grep -q 'agent-kit.local.md' "$ROOT/skills/work/SKILL.md" || fail "work 没有写本机约定文件"
-grep -q 'platforms/lark/diagrams.md' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用 platforms/lark/diagrams.md"
-for item in DESIGN.md workspace-AGENTS.md REVIEW.md self-verify.md index.md data-checks.sql data-diff.sql REPORT.md DIGEST.md RESEARCH.md DIAGRAMS.md; do
-  [ -f "$ROOT/templates/$item" ] || fail "缺少模板 $item"
+for item in REPORT.md DESIGN.md RCA.md POSTMORTEM.md; do
+  [ -f "$ROOT/skills/report/assets/$item" ] || fail "report 缺少 assets/$item"
 done
-python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/clean.md" >/dev/null || fail "doc-check 不应拦住干净文档"
-if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
+grep -q 'references/lark.md' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 references/lark.md"
+grep -q 'scripts/render.py' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 scripts/render.py"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/clean.md" >/dev/null || fail "doc-check 不应拦住干净文档"
+if python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/dirty.md" > "$BASE/doc-check.out" 2>&1; then
   fail "doc-check 应拦住带痕迹的文档"
 fi
 for item in 占位符 空表格行 编号标签 修改痕迹 元话语 中文夹半角标点 空标题 标题编号 标题破折号 状态行 不是X而是Y 首先其次最后 加粗过多 加粗冒号排比 空章节 段落过长; do
   grep -q "\[$item\]" "$BASE/doc-check.out" || fail "doc-check 没有发现：$item"
 done
 ok "doc-check 区分干净文档和带痕迹的文档"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-ok" >/dev/null 2>&1 || fail "doc-check 不应拦住结构完整的技术方案"
-if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-ok" >/dev/null 2>&1 || fail "doc-check 不应拦住结构完整的技术方案"
+if python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-bad" > "$BASE/doc-check-design.out" 2>&1; then
   fail "doc-check 应拦住结构和清单不一致的技术方案"
 fi
 for item in 模板外章节 章节顺序 缺概述 进展 仓库缺示例 文字过长 验收不完整 图与清单不一致 图片不存在 图样式; do
@@ -250,15 +248,15 @@ done
 bare_dir="$BASE/design no diagrams"
 mkdir -p "$bare_dir"
 grep -v '^!\[' "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" > "$bare_dir/DESIGN.md"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$bare_dir" > "$BASE/doc-check-bare.out" 2>&1 && fail "doc-check 应拦住没有图的技术方案"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$bare_dir" > "$BASE/doc-check-bare.out" 2>&1 && fail "doc-check 应拦住没有图的技术方案"
 for item in 方案缺图 场景缺图; do
   grep -q "\[$item\]" "$BASE/doc-check-bare.out" || fail "doc-check 没有发现：$item"
 done
 printf '# 编号\n\n| 切片 | 内容 |\n| --- | --- |\n| S1 主路径 | 下单 |\n| S2 页面 | 展示 |\n| S4 兼容 | 旧数据 |\n\n任务 T01 已合入。\n\nT12 待评审。\n' > "$BASE/ids.md"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$BASE/ids.md" > "$BASE/ids.out" 2>&1 && fail "doc-check 应拦住切片和任务编号"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$BASE/ids.md" > "$BASE/ids.out" 2>&1 && fail "doc-check 应拦住切片和任务编号"
 [ "$(grep -c '\[编号标签\]' "$BASE/ids.out")" -ge 5 ] || fail "doc-check 没有拦全 S1、S2、S4、T01、T12"
 printf '# 术语\n\n指标 P99 和 P0 告警，S3 存储，C4 容器层，L1 缓存，UTF-8 和 UTF-16，SHA-256，2026 年 Q3 的 D1 留存，版本 `v2`。\n\n- R1：超时重试。\n\n需求 AC-1 和 AC-2 都要覆盖。\n' > "$BASE/terms.md"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$BASE/terms.md" > "$BASE/terms.out" 2>&1 || true
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$BASE/terms.md" > "$BASE/terms.out" 2>&1 || true
 for item in R1 AC-1 AC-2; do
   grep -q "\[编号标签\] $item" "$BASE/terms.out" || fail "doc-check 没有拦住编号 $item"
 done
@@ -270,7 +268,7 @@ mkdir -p "$vocab_dir/.doc-check" "$vocab_dir/docs"
 printf 'R\\d\n' > "$vocab_dir/.doc-check/accept.txt"
 printf '赋能\n' > "$vocab_dir/.doc-check/reject.txt"
 printf '# 地域\n\n部署在 R1 和 R2 两个地域，这次要赋能业务。\n\n<!-- doc-check-disable 编号标签 -->\n\n| 旧编号 | 含义 |\n| --- | --- |\n| AC-1 | 历史验收 |\n| AC-2 | 历史验收 |\n\n<!-- doc-check-enable -->\n\n需求 B1 和 B2。\n' > "$vocab_dir/docs/a.md"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$vocab_dir/docs/a.md" > "$BASE/vocab.out" 2>&1 || true
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$vocab_dir/docs/a.md" > "$BASE/vocab.out" 2>&1 || true
 grep -q '\[禁用词\] 赋能' "$BASE/vocab.out" || fail "项目 reject.txt 没有生效"
 grep -q '\[编号标签\] R1' "$BASE/vocab.out" && fail "项目 accept.txt 没有生效"
 grep -q '\[编号标签\] AC-1' "$BASE/vocab.out" && fail "doc-check-disable 没有生效"
@@ -284,49 +282,49 @@ proj_setup="$BASE/big project"
 "$ROOT/scripts/setup-project.sh" --project "$proj_setup" --only diagram >/dev/null || fail "setup-project --only diagram 失败"
 root_phys=$(cd -P "$ROOT" && pwd)
 assert_symlink "$proj_setup/.agents/skills/diagram" "$root_phys/skills/diagram"
-[ ! -e "$proj_setup/.agents/skills/work" ] || fail "--only diagram 不应安装 work"
+[ ! -e "$proj_setup/.agents/skills/report" ] || fail "--only diagram 不应安装 report"
 proj_offline="$BASE/big project offline"
-"$ROOT/scripts/setup-project.sh" --project "$proj_offline" --with-work --offline >/dev/null || fail "setup-project --offline 失败"
+"$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
 assert_symlink "$proj_offline/.agents/skills/diagram" "$root_phys/skills/diagram"
-assert_symlink "$proj_offline/.agents/skills/work" "$root_phys/skills/work"
+assert_symlink "$proj_offline/.agents/skills/report" "$root_phys/skills/report"
 ok "setup-project.sh 按需安装内置画图/工作与外部 skill 通过"
-grep -q '改动之后全文同步' "$ROOT/templates/WRITING.md" || fail "写作规范缺少全文同步"
+grep -q '改动之后全文同步' "$ROOT/skills/report/references/writing-style.md" || fail "写作规范缺少全文同步"
 last_dir="$BASE/doc-check last"
 mkdir -p "$last_dir/.last"
 cp "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" "$last_dir/.last/DESIGN.md"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$last_dir" > "$BASE/scan.out" || fail "空目录扫描应成功"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$last_dir" > "$BASE/scan.out" || fail "空目录扫描应成功"
 grep -q '检查了 0 个文件' "$BASE/scan.out" || fail "应说明跳过 .last 后的文件数"
-if python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/clean.md" "$BASE/missing/DESIGN.md" > "$BASE/missing.out" 2>&1; then
+if python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/clean.md" "$BASE/missing/DESIGN.md" > "$BASE/missing.out" 2>&1; then
   fail "显式指定的文件缺失时，其他目标正常也不能通过"
 fi
 grep -Fq "$BASE/missing/DESIGN.md" "$BASE/missing.out" || fail "应列出缺失的输入"
 touch -t 200001010000 "$BASE/terms.md"
-python3 "$ROOT/scripts/doc-check.py" --recent 1 "$BASE/terms.md" > "$BASE/scan.out" || fail "时间范围内没有文件时应成功"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --recent 1 "$BASE/terms.md" > "$BASE/scan.out" || fail "时间范围内没有文件时应成功"
 grep -q '检查了 0 个文件' "$BASE/scan.out" || fail "按时间过滤后应报告零命中"
-python3 "$ROOT/scripts/doc-check.py" --help >/dev/null || fail "doc-check --help 应正常退出"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --help >/dev/null || fail "doc-check --help 应正常退出"
 for item in mermaid.json style.css skeleton.svg; do
-  [ -f "$ROOT/templates/diagrams/$item" ] || fail "缺少统一图样式 $item"
+  [ -f "$ROOT/skills/diagram/assets/$item" ] || fail "缺少统一图样式 $item"
 done
-python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/templates/diagrams/skeleton.svg" >/dev/null || fail "骨架图应通过样式检查"
-python3 "$ROOT/scripts/render-diagram.py" --help >/dev/null || fail "render-diagram --help 应正常退出"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/skills/diagram/assets/skeleton.svg" >/dev/null || fail "骨架图应通过样式检查"
+python3 "$ROOT/skills/diagram/scripts/render.py" --help >/dev/null || fail "render-diagram --help 应正常退出"
 render_dir="$BASE/render dir"
 mkdir -p "$render_dir"
 printf '<!-- from <svg> tool -->\n<svg xmlns="http://www.w3.org/2000/svg" aria-label="a > b" width="40" height="20"/>\n' > "$render_dir/plain.svg"
-python3 "$ROOT/scripts/render-diagram.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
-python3 "$ROOT/scripts/render-diagram.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
-python3 "$ROOT/scripts/doc-check.py" --no-external "$render_dir/plain.svg" >/dev/null || fail "render-diagram 应把统一样式写进 SVG"
+python3 "$ROOT/skills/diagram/scripts/render.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
+python3 "$ROOT/skills/diagram/scripts/render.py" "$render_dir/plain.svg" >/dev/null 2>&1 || true
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$render_dir/plain.svg" >/dev/null || fail "render-diagram 应把统一样式写进 SVG"
 [ "$(grep -c 'agent-kit:style-begin' "$render_dir/plain.svg")" -eq 1 ] || fail "重复运行 render-diagram 不应重复写入样式"
 python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' "$render_dir/plain.svg" || fail "render-diagram 改坏了 SVG"
-if python3 "$ROOT/scripts/render-diagram.py" "$render_dir/missing.svg" >/dev/null 2>&1; then
+if python3 "$ROOT/skills/diagram/scripts/render.py" "$render_dir/missing.svg" >/dev/null 2>&1; then
   fail "render-diagram 对不存在的文件应返回非零"
 fi
 puml="$BASE/font.puml"
 printf '@startuml\nskinparam defaultFontName Sans\n@enduml\n' > "$puml"
-python3 "$ROOT/scripts/doc-check.py" --no-external "$puml" >/dev/null || fail "本地图应能指定字体"
-if bash "$ROOT/platforms/lark/check-plantuml.sh" "$puml" >/dev/null; then
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$puml" >/dev/null || fail "本地图应能指定字体"
+if bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$puml" >/dev/null; then
   fail "发布 Lark 画板前应指出不支持的字体设置"
 fi
-bash "$ROOT/platforms/lark/check-plantuml.sh" "$ROOT/tests/fixtures/doc-check/design-ok/diagrams/retry.puml" || fail "可发布的 PlantUML 应通过"
+bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$ROOT/tests/fixtures/doc-check/design-ok/diagrams/retry.puml" || fail "可发布的 PlantUML 应通过"
 ok "统一图样式"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
 
@@ -383,7 +381,7 @@ fi
 if grep -R -n -E '/Users/|/home/ubuntu' "$ROOT/templates" "$ROOT/skills" "$ROOT/shared"; then
   fail "模板含有某台机器的路径"
 fi
-python3 "$ROOT/scripts/doc-check.py" --no-external "$ROOT/README.md" >/dev/null || fail "README 应通过写法检查"
+python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/README.md" >/dev/null || fail "README 应通过写法检查"
 ok "README 与规则写法检查通过"
 
 "$ROOT/scripts/install.sh" --help >/dev/null
@@ -412,9 +410,9 @@ ok "预演和未知参数都不改文件"
 expect_ok "$home" "$install"
 assert_symlink "$home/.codex/AGENTS.md" "$shared"
 assert_symlink "$home/.claude/agent-kit/AGENTS.md" "$shared"
-assert_symlink "$home/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$home/.agents/skills/report" "$repo_phys/skills/report"
 assert_symlink "$home/.agents/skills/diagram" "$repo_phys/skills/diagram"
-assert_symlink "$home/.claude/skills/work" "$repo_phys/skills/work"
+assert_symlink "$home/.claude/skills/report" "$repo_phys/skills/report"
 assert_symlink "$home/.claude/skills/diagram" "$repo_phys/skills/diagram"
 [ ! -e "$home/.agents/skills/plan" ] && [ ! -L "$home/.agents/skills/plan" ] || fail "首次安装不应留下 plan"
 [ ! -e "$home/.cursor" ] || fail "默认不应创建 Cursor skills 目录"
@@ -442,7 +440,7 @@ printf 'other-claude-skill\n' > "$home/.claude/skills/other/SKILL.md"
 printf 'USER LATER\n' >> "$home/.claude/CLAUDE.md"
 expect_ok "$home" "$uninstall"
 [ ! -e "$home/.codex/AGENTS.md" ] || fail "卸载后全局规则链接还应删除"
-[ ! -L "$home/.agents/skills/work" ] || fail "卸载后 skill 链接还应删除"
+[ ! -L "$home/.agents/skills/report" ] || fail "卸载后 skill 链接还应删除"
 [ ! -e "$home/.claude/agent-kit" ] || fail "卸载后应删除空的 agent-kit 目录"
 [ ! -e "$home/.agent-kit" ] || fail "卸载后应删除清单目录"
 cmp -s "$home/.codex/config.toml" <(printf 'keep-me\n') || fail "卸载删掉了 Codex 的其他配置"
@@ -457,11 +455,11 @@ cmp -s "$home/.codex/config.toml" <(printf 'keep-me\n') || fail "第二次卸载
 ok "卸载只撤销本工具的内容，并可以重复执行"
 
 conflict="$BASE/conflict home"
-mkdir -p "$conflict/.codex" "$conflict/.claude" "$conflict/.agents/skills/work" "$conflict/.claude/skills/work"
+mkdir -p "$conflict/.codex" "$conflict/.claude" "$conflict/.agents/skills/report" "$conflict/.claude/skills/report"
 printf 'USER RULES\n' > "$conflict/.codex/AGENTS.md"
 printf 'USER CLAUDE\n' > "$conflict/.claude/CLAUDE.md"
-printf 'USER SKILL\n' > "$conflict/.agents/skills/work/SKILL.md"
-printf 'USER CLAUDE SKILL\n' > "$conflict/.claude/skills/work/SKILL.md"
+printf 'USER SKILL\n' > "$conflict/.agents/skills/report/SKILL.md"
+printf 'USER CLAUDE SKILL\n' > "$conflict/.claude/skills/report/SKILL.md"
 fingerprint "$conflict" "$BASE/conflict-before"
 expect_code 2 "$conflict" "$install"
 fingerprint "$conflict" "$BASE/conflict-after"
@@ -472,13 +470,13 @@ ok "已有规则和同名 skill 时整次安装都不修改"
 
 expect_ok "$conflict" "$install" --backup-and-link --import-into-existing
 assert_symlink "$conflict/.codex/AGENTS.md" "$shared"
-assert_symlink "$conflict/.agents/skills/work" "$repo_phys/skills/work"
-assert_symlink "$conflict/.claude/skills/work" "$repo_phys/skills/work"
+assert_symlink "$conflict/.agents/skills/report" "$repo_phys/skills/report"
+assert_symlink "$conflict/.claude/skills/report" "$repo_phys/skills/report"
 [ "$(count_marker "$conflict/.claude/CLAUDE.md")" -eq 1 ] || fail "追加后应只有一个导入块"
 grep -F -q 'USER CLAUDE' "$conflict/.claude/CLAUDE.md" || fail "追加时应保留原有 CLAUDE.md"
 agents_bak=$(find "$conflict/.codex" -maxdepth 1 -name 'AGENTS.md.agent-kit-bak.*')
 claude_bak=$(find "$conflict/.claude" -maxdepth 1 -name 'CLAUDE.md.agent-kit-bak.*')
-options_bak=$(find "$conflict/.agents/agent-kit-backups" -maxdepth 1 -name 'work.agent-kit-bak.*')
+options_bak=$(find "$conflict/.agents/agent-kit-backups" -maxdepth 1 -name 'report.agent-kit-bak.*')
 [ -z "$(find "$conflict/.agents/skills" -maxdepth 1 -name '*.agent-kit-bak.*')" ] || fail "skill 备份不应留在扫描目录里"
 [ -n "$agents_bak" ] && [ -n "$claude_bak" ] && [ -n "$options_bak" ] || fail "没有留下备份"
 cmp -s "$agents_bak" <(printf 'USER RULES\n') || fail "AGENTS.md 备份内容不对"
@@ -496,23 +494,23 @@ expect_ok "$conflict" "$uninstall"
 cmp -s "$conflict/.codex/AGENTS.md" <(printf 'USER RULES\n') || fail "卸载没有恢复原来的 AGENTS.md"
 [ ! -L "$conflict/.codex/AGENTS.md" ] || fail "恢复后的 AGENTS.md 不应仍是链接"
 cmp -s "$conflict/.claude/CLAUDE.md" <(printf 'USER CLAUDE\n') || fail "卸载没有保留原来的 CLAUDE.md 正文"
-[ -d "$conflict/.agents/skills/work" ] && [ ! -L "$conflict/.agents/skills/work" ] || fail "卸载没有恢复原来的 skill 目录"
-cmp -s "$conflict/.agents/skills/work/SKILL.md" <(printf 'USER SKILL\n') || fail "恢复的 skill 内容不对"
+[ -d "$conflict/.agents/skills/report" ] && [ ! -L "$conflict/.agents/skills/report" ] || fail "卸载没有恢复原来的 skill 目录"
+cmp -s "$conflict/.agents/skills/report/SKILL.md" <(printf 'USER SKILL\n') || fail "恢复的 skill 内容不对"
 [ -f "$claude_bak" ] || fail "追加导入的备份副本应保留给用户确认"
 ok "卸载恢复被移走的原配置，并保留追加前的副本"
 
 relink_home="$BASE/relink home"
 old_rules="$BASE/old marked/AGENTS.md"
-mkdir -p "$(dirname "$old_rules")" "$relink_home/.codex" "$relink_home/.agents/skills/work"
+mkdir -p "$(dirname "$old_rules")" "$relink_home/.codex" "$relink_home/.agents/skills/report"
 cp "$shared" "$old_rules"
 ln -s "$old_rules" "$relink_home/.codex/AGENTS.md"
-printf 'block-relink\n' > "$relink_home/.agents/skills/work/SKILL.md"
+printf 'block-relink\n' > "$relink_home/.agents/skills/report/SKILL.md"
 expect_code 2 "$relink_home" "$install" --relink
 [ "$(readlink "$relink_home/.codex/AGENTS.md")" = "$old_rules" ] || fail "--relink 在其他冲突未解时不应先改链接"
 [ ! -e "$relink_home/.claude" ] || fail "--relink 遇冲突时不应创建其他文件"
 ok "还有其他冲突时，即使带了 --relink 也不会先改已有链接"
 
-rm -rf "$relink_home/.agents/skills/work"
+rm -rf "$relink_home/.agents/skills/report"
 expect_ok "$relink_home" "$install" --relink
 assert_symlink "$relink_home/.codex/AGENTS.md" "$shared"
 ok "带标记的旧链接只在 --relink 且没有其他冲突时改挂"
@@ -585,7 +583,7 @@ expect_ok "$retire_home" "$install" --dry-run
 expect_ok "$retire_home" "$install"
 [ ! -e "$retire_home/.agents/skills/plan" ] && [ ! -L "$retire_home/.agents/skills/plan" ] || fail "应移除指向本仓库的旧 plan 链接"
 [ ! -e "$retire_home/.claude/skills/plan" ] && [ ! -L "$retire_home/.claude/skills/plan" ] || fail "Claude 侧的旧 plan 链接也应移除"
-assert_symlink "$retire_home/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$retire_home/.agents/skills/report" "$repo_phys/skills/report"
 if grep -F "$(printf 'link\t%s/.agents/skills/plan' "$retire_home")" "$retire_home/.agent-kit/manifest"; then
   fail "新清单不应再记录已退役的 plan"
 fi
@@ -602,7 +600,7 @@ for old in spec check-spec review-spec recon deliver deliver-recon options retro
   [ ! -L "$renamed_home/.agents/skills/$old" ] || fail "应移除合并前的 $old 链接"
   [ ! -L "$renamed_home/.claude/skills/$old" ] || fail "Claude 侧合并前的 $old 链接也应移除"
 done
-assert_symlink "$renamed_home/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$renamed_home/.agents/skills/report" "$repo_phys/skills/report"
 ok "退役的旧 skill 链接会被移除"
 
 restore_home="$BASE/restore home"
@@ -642,7 +640,7 @@ printf 'USER PLAN\n' > "$user_plan/.agents/skills/plan/SKILL.md"
 expect_ok "$user_plan" "$install"
 [ -d "$user_plan/.agents/skills/plan" ] && [ ! -L "$user_plan/.agents/skills/plan" ] || fail "用户自己的 plan 目录应保留"
 cmp -s "$user_plan/.agents/skills/plan/SKILL.md" <(printf 'USER PLAN\n') || fail "用户 plan 内容被改了"
-assert_symlink "$user_plan/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$user_plan/.agents/skills/report" "$repo_phys/skills/report"
 ok "用户自己的 plan 目录不会被删"
 
 user_link="$BASE/user link home"
@@ -655,12 +653,12 @@ expect_ok "$user_link" "$install"
 ok "没有标记的 plan 链接不会被删"
 
 blocked="$BASE/blocked retire"
-mkdir -p "$blocked/.agents/skills/work" "$blocked/.claude" "$blocked/.codex"
-printf 'BLOCK\n' > "$blocked/.agents/skills/work/SKILL.md"
+mkdir -p "$blocked/.agents/skills/report" "$blocked/.claude" "$blocked/.codex"
+printf 'BLOCK\n' > "$blocked/.agents/skills/report/SKILL.md"
 ln -s "$repo_phys/skills/plan" "$blocked/.agents/skills/plan"
 expect_code 2 "$blocked" "$install"
 [ -L "$blocked/.agents/skills/plan" ] || fail "有冲突时不应先删掉旧 plan 链接"
-cmp -s "$blocked/.agents/skills/work/SKILL.md" <(printf 'BLOCK\n') || fail "冲突时改动了用户的 work"
+cmp -s "$blocked/.agents/skills/report/SKILL.md" <(printf 'BLOCK\n') || fail "冲突时改动了用户的 report"
 ok "存在其他冲突时，旧 plan 链接也不动"
 
 legacy_plan="$BASE/legacy plan home"
@@ -668,8 +666,8 @@ mkdir -p "$legacy_plan/.codex/skills"
 ln -s "$repo_phys/skills/plan" "$legacy_plan/.codex/skills/plan"
 expect_ok "$legacy_plan" "$install"
 [ ! -e "$legacy_plan/.codex/skills/plan" ] && [ ! -L "$legacy_plan/.codex/skills/plan" ] || fail "未加 legacy 参数也应移除本工具的旧 plan 链接"
-[ ! -e "$legacy_plan/.codex/skills/work" ] || fail "未加 legacy 参数不应安装其他旧路径 skill"
-assert_symlink "$legacy_plan/.agents/skills/work" "$repo_phys/skills/work"
+[ ! -e "$legacy_plan/.codex/skills/report" ] || fail "未加 legacy 参数不应安装其他旧路径 skill"
+assert_symlink "$legacy_plan/.agents/skills/report" "$repo_phys/skills/report"
 ok "旧 Codex skills 目录里的 plan 链接会被移除，其他 skill 不跟着装进去"
 
 skip_home="$BASE/skip codex home"
@@ -678,7 +676,7 @@ printf 'MY RULES\n' > "$skip_home/.codex/AGENTS.md"
 expect_ok "$skip_home" "$install" --skip-codex-rules
 cmp -s "$skip_home/.codex/AGENTS.md" <(printf 'MY RULES\n') || fail "--skip-codex-rules 不应改动 Codex 的 AGENTS.md"
 [ -f "$skip_home/.agent-kit/manifest" ] || fail "--skip-codex-rules 时也应写好安装清单"
-assert_symlink "$skip_home/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$skip_home/.agents/skills/report" "$repo_phys/skills/report"
 expect_ok "$skip_home" "$uninstall"
 cmp -s "$skip_home/.codex/AGENTS.md" <(printf 'MY RULES\n') || fail "卸载不应改动用户自己的 Codex AGENTS.md"
 ok "--skip-codex-rules 不碰用户自己的 Codex 规则"
@@ -686,19 +684,19 @@ ok "--skip-codex-rules 不碰用户自己的 Codex 规则"
 cursor_home="$BASE/cursor home"
 mkdir -p "$cursor_home"
 expect_ok "$cursor_home" "$install" --cursor-skills
-assert_symlink "$cursor_home/.cursor/skills/work" "$repo_phys/skills/work"
-assert_symlink "$cursor_home/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$cursor_home/.cursor/skills/report" "$repo_phys/skills/report"
+assert_symlink "$cursor_home/.agents/skills/report" "$repo_phys/skills/report"
 expect_ok "$cursor_home" "$install"
-grep -qF "$cursor_home/.cursor/skills/work" "$cursor_home/.agent-kit/manifest" || fail "不带参数重装不应丢掉 Cursor 链接的记录"
+grep -qF "$cursor_home/.cursor/skills/report" "$cursor_home/.agent-kit/manifest" || fail "不带参数重装不应丢掉 Cursor 链接的记录"
 expect_ok "$cursor_home" "$uninstall"
-[ ! -e "$cursor_home/.cursor/skills/work" ] || fail "卸载应删除 Cursor skill 链接"
+[ ! -e "$cursor_home/.cursor/skills/report" ] || fail "卸载应删除 Cursor skill 链接"
 ok "只有 --cursor-skills 才写入 ~/.cursor/skills"
 
 cursor_keep="$BASE/cursor keep"
-mkdir -p "$cursor_keep/.cursor/skills/work"
-printf 'CURSOR USER\n' > "$cursor_keep/.cursor/skills/work/SKILL.md"
+mkdir -p "$cursor_keep/.cursor/skills/report"
+printf 'CURSOR USER\n' > "$cursor_keep/.cursor/skills/report/SKILL.md"
 expect_code 2 "$cursor_keep" "$install" --cursor-skills
-cmp -s "$cursor_keep/.cursor/skills/work/SKILL.md" <(printf 'CURSOR USER\n') || fail "Cursor 同名 skill 被覆盖"
+cmp -s "$cursor_keep/.cursor/skills/report/SKILL.md" <(printf 'CURSOR USER\n') || fail "Cursor 同名 skill 被覆盖"
 [ ! -e "$cursor_keep/.agents" ] || fail "Cursor 冲突时应整次安装都不改"
 ok "已有 Cursor skill 时不覆盖"
 
@@ -791,11 +789,11 @@ legacy_home="$BASE/legacy home"
 mkdir -p "$legacy_home/.codex/skills/.system"
 printf 'system-skill\n' > "$legacy_home/.codex/skills/.system/keep"
 expect_ok "$legacy_home" "$install" --legacy-codex-skills
-assert_symlink "$legacy_home/.codex/skills/work" "$repo_phys/skills/work"
-assert_symlink "$legacy_home/.agents/skills/work" "$repo_phys/skills/work"
+assert_symlink "$legacy_home/.codex/skills/report" "$repo_phys/skills/report"
+assert_symlink "$legacy_home/.agents/skills/report" "$repo_phys/skills/report"
 cmp -s "$legacy_home/.codex/skills/.system/keep" <(printf 'system-skill\n') || fail "旧目录安装影响了 .system"
 expect_ok "$legacy_home" "$uninstall"
-[ ! -e "$legacy_home/.codex/skills/work" ] || fail "卸载应删除旧路径上的 skill 链接"
+[ ! -e "$legacy_home/.codex/skills/report" ] || fail "卸载应删除旧路径上的 skill 链接"
 cmp -s "$legacy_home/.codex/skills/.system/keep" <(printf 'system-skill\n') || fail "卸载影响了 .system"
 ok "旧 Codex skills 路径只有显式参数才写，并且不碰 .system"
 

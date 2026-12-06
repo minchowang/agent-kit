@@ -417,7 +417,20 @@ def check_scale(found, lines):
         found.append((0, "规模", "标了假设的数字没有放进「待决策」"))
 
 
-STYLE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "diagrams")
+def _resolve_style_dir():
+    skill_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    candidates = [
+        os.path.join(skill_root, "..", "diagram", "assets"),
+        os.path.expanduser("~/.agents/skills/diagram/assets"),
+        os.path.join(skill_root, "templates", "diagrams"),
+    ]
+    for path in candidates:
+        if os.path.isdir(path):
+            return os.path.abspath(path)
+    return candidates[0]
+
+
+STYLE_DIR = _resolve_style_dir()
 COLOR = re.compile(r"(?:fill|stroke|color|background|stop-color)\s*[:=]\s*[\"']?([#\w]+(?:\([^)]*\))?)")
 NEUTRAL = {"none", "transparent", "currentcolor", "inherit"}
 

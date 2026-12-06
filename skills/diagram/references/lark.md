@@ -12,8 +12,8 @@
 
 - Mermaid 的 `classDef` 填充色和边框色会保留，`opacity` 不生效，所以「不涉及」用上面的灰底类，不用半透明。连线一律是飞书默认的黑色。
 - PlantUML 不写字体设置，`skinparam defaultFontName` 会让整张图解析失败。块状的 `skinparam xxx { }` 和大部分配色不生效，参与方的颜色直接写在那一行，例如 `participant "存储服务" as S #efeeea`。
-- 画板 DSL 只用 `dagre` 自动布局，只声明节点之间怎么连，不手写坐标和途经点；手算的坐标在文字变长后会让箭头悬空。颜色按 `templates/diagrams/whiteboard.json` 的角色取值，不用画板自带的色板。
+- 画板 DSL 只用 `dagre` 自动布局，只声明节点之间怎么连，不手写坐标和途经点；手算的坐标在文字变长后会让箭头悬空。颜色按 `assets/whiteboard.json` 的角色取值，不用画板自带的色板。
 
-发布 PlantUML 图前，运行随适配说明提供的检查，例如 `bash <agent-kit 仓库>/platforms/lark/check-plantuml.sh diagrams/sequence.puml`。
+发布 PlantUML 图前，运行包内提供的检查，例如 `bash <SKILL_ROOT>/scripts/check-plantuml.sh diagrams/sequence.puml`。
 
 写进去之后逐张核对：`whiteboard +export --output-type raw` 导出节点结构，出现图片节点说明有一部分没转成可编辑节点，改写法重写；再导出预览图，看箭头是否连到正确的节点、文字有没有被截断。覆盖已有画板之前先问用户。

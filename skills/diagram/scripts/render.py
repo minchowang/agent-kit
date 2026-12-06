@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""按 agent-kit 的统一样式出图。
+"""按 diagram skill 的统一样式出图。
 
-用法：python3 scripts/render-diagram.py <文件或目录>...
-.mmd 用 templates/diagrams/mermaid.json 渲染出同名的 .svg 和 .png。
-手写的 .svg 先把 templates/diagrams/style.css 写进文件里的样式标记之间，再导出同名 .png。
+用法：python3 scripts/render.py <文件或目录>...
+.mmd 用 assets/mermaid.json 渲染出同名的 .svg 和 .png。
+手写的 .svg 先把 assets/style.css 写进文件里的样式标记之间，再导出同名 .png。
 目录只处理其中的 .mmd 和 .svg；和 .mmd 同名的 .svg 是渲染产物，不再处理。
 """
 import os
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STYLE_DIR = os.path.join(ROOT, "templates", "diagrams")
+STYLE_DIR = os.path.join(ROOT, "assets")
 BEGIN, END = "/* agent-kit:style-begin */", "/* agent-kit:style-end */"
 HINTS = {
     "mmdc": "npm install -g @mermaid-js/mermaid-cli",

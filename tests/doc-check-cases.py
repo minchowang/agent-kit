@@ -5,7 +5,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHECK = os.path.join(ROOT, "scripts", "doc-check.py")
+CHECK = os.path.join(ROOT, "skills", "report", "scripts", "doc-check.py")
 FENCE = "```"
 
 HEAD = """# 退款

@@ -1,21 +1,21 @@
 # 画图
 
-各 skill 要画图时读这一份，不复制到项目。先按 `WRITING.md` 的「图文优先」判断要不要画，再按下表选格式。颜色、字体和线型由 `templates/diagrams/` 决定，换模型画出来也是同一套样式。
+各 skill 要画图时读这一份，不复制到项目。先判断要不要画，再按下表选格式。颜色、字体和线型由本包 `assets/` 决定，换模型画出来也是同一套样式。
 
 ## 选格式
 
 | 场景 | 格式 | 落地 |
 | --- | --- | --- |
 | 正文里三五个节点的流程、状态或局部关系 | ASCII | 正文代码块 |
-| 流程、时序、状态、ER | Mermaid | `diagrams/*.mmd`，用 `scripts/render-diagram.py` 出 SVG 和 PNG |
-| 正式的架构图、数据链路图、泳道图和血缘图 | SVG | 从 `templates/diagrams/skeleton.svg` 开始写，只用样式类，用 `scripts/render-diagram.py` 套样式并导出 PNG |
+| 流程、时序、状态、ER | Mermaid | `diagrams/*.mmd`，用 `scripts/render.py` 出 SVG 和 PNG |
+| 正式的架构图、数据链路图、泳道图和血缘图 | SVG | 从 `assets/skeleton.svg` 开始写，只用样式类，用 `scripts/render.py` 套样式并导出 PNG |
 | 发到协作文档 | 目标平台支持的可编辑格式 | 源码留在 `diagrams/`，按发布平台核对导出结果 |
 | UML、BPMN、C4、ArchiMate 这类标准建模 | PlantUML；C4 也可以用 Mermaid 的 C4 图 | 本机没有渲染器时导入画板出图 |
 | 数据 | 先用表格；要看趋势或分布时画柱状图或折线图 | 画板的图表场景，或本机约定的工具 |
 
 ## 统一样式
 
-- Mermaid 不在图里写 `%%{init}%%` 改主题，主题统一来自 `templates/diagrams/mermaid.json`。节点要分角色或标改动时，照抄下面的 `classDef`，不自己配色：
+- Mermaid 不在图里写 `%%{init}%%` 改主题，主题统一来自 `assets/mermaid.json`。节点要分角色或标改动时，照抄下面的 `classDef`，不自己配色：
 
 ```text
 classDef entry fill:#ece9f7,stroke:#7c6bc4
@@ -38,7 +38,7 @@ classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c
 | `title`、`subtitle`、`label`、`note`、`strong` | 图名、副标题、连线标签、注释、加粗 |
 | `bg`、`arrowhead` | 画布底色和箭头，骨架里已经用好，不用改 |
 
-- doc-check 会拦下图里改主题、写 `style` 属性和用了色板以外的颜色。色板只在 `templates/diagrams/` 里改，改完所有图重新跑一次 `render-diagram.py`。
+- `doc-check.py` 会拦下图里改主题、写 `style` 属性和用了色板以外的颜色。色板只在 `assets/` 里改，改完所有图重新跑一次 `scripts/render.py`。
 
 ## 画法
 
@@ -63,6 +63,6 @@ classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c
 
 ## 发布协作文档
 
-保留图的源文件。按目标平台的适配说明写入可编辑图，读回节点和预览，确认文字、连线和可编辑性；回报文档链接。平台只支持静态图片时说明限制。Lark / 飞书的写入、导出和检查步骤见[Lark 画板](../platforms/lark/diagrams.md)。
+保留图的源文件。按目标平台的适配说明写入可编辑图，读回节点和预览，确认文字、连线和可编辑性；回报文档链接。平台只支持静态图片时说明限制。Lark / 飞书的写入、导出和检查步骤见[Lark 画板](lark.md)。
 
 C4 的分层改写自 Simon Brown 的 C4 模型：<https://c4model.com>。

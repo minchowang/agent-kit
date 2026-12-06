@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 统一安装入口：按需将外部 Coding skill（externals.json）与画图/工作 skill 安装进大项目或全局。
+# 统一安装入口：按需将外部 Coding skill（externals.json）与内置 diagram/report skill 安装进大项目或全局。
 #
 # 用法示例：
-#   ./scripts/setup-project.sh --project /path/to/big-project                 # 装外部 skill + diagram 画图 skill
-#   ./scripts/setup-project.sh --project /path/to/big-project --with-work     # 额外装上 work
+#   ./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram + report
 #   ./scripts/setup-project.sh --project /path/to/big-project --only diagram  # 只装画图 skill
+#   ./scripts/setup-project.sh --project /path/to/big-project --only report   # 只装报告/方案写作 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --offline       # 离线复用本机已有缓存
 #   ./scripts/setup-project.sh --global                                       # 装进 ~/.agents/skills（并同步 Claude）
 set -euo pipefail
@@ -12,7 +12,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT=""
 GLOBAL=0
-WITH_WORK=0
 ONLY=""
 OFFLINE=0
 FORCE=0
@@ -25,8 +24,7 @@ usage() {
 选项：
   --project <dir>     安装到指定大项目的 <dir>/.agents/skills/
   --global            安装到全局 ~/.agents/skills/（若存在 ~/.agents/bin/sync-skills.py 则自动同步）
-  --with-work         除 diagram 外同时安装内置 work skill（--global 默认包含 work）
-  --only <mode>       仅安装某一部分：diagram | work | externals
+  --only <mode>       仅安装某一部分：diagram | report | externals
   --source <id>       仅同步 externals.json 中的指定外部源（如 pstack 或 mattpocock-skills）
   --offline           离线模式：外部 skill 仅复用本机缓存，不访问网络
   --force             若已有指向他处的同名软链，允许改挂
@@ -45,12 +43,8 @@ while [ $# -gt 0 ]; do
       GLOBAL=1
       shift
       ;;
-    --with-work)
-      WITH_WORK=1
-      shift
-      ;;
     --only)
-      [ $# -ge 2 ] || { echo "错误：--only 需要 diagram|work|externals" >&2; exit 2; }
+      [ $# -ge 2 ] || { echo "错误：--only 需要 diagram|report|externals" >&2; exit 2; }
       ONLY="$2"
       shift 2
       ;;
@@ -91,7 +85,6 @@ fi
 
 if [ "$GLOBAL" -eq 1 ]; then
   TARGET_DIR="$HOME/.agents/skills"
-  WITH_WORK=1
 else
   mkdir -p "$PROJECT"
   TARGET_DIR="$(cd "$PROJECT" && pwd)/.agents/skills"
@@ -125,28 +118,28 @@ link_builtin() {
 }
 
 INSTALL_DIAGRAM=1
+INSTALL_REPORT=1
 INSTALL_EXTERNALS=1
-INSTALL_WORK="$WITH_WORK"
 
 case "$ONLY" in
   "") ;;
   diagram)
-    INSTALL_DIAGRAM=1; INSTALL_EXTERNALS=0; INSTALL_WORK=0 ;;
-  work)
-    INSTALL_DIAGRAM=0; INSTALL_EXTERNALS=0; INSTALL_WORK=1 ;;
+    INSTALL_DIAGRAM=1; INSTALL_REPORT=0; INSTALL_EXTERNALS=0 ;;
+  report)
+    INSTALL_DIAGRAM=0; INSTALL_REPORT=1; INSTALL_EXTERNALS=0 ;;
   externals)
-    INSTALL_DIAGRAM=0; INSTALL_EXTERNALS=1; INSTALL_WORK=0 ;;
+    INSTALL_DIAGRAM=0; INSTALL_REPORT=0; INSTALL_EXTERNALS=1 ;;
   *)
-    echo "错误：--only 仅支持 diagram | work | externals" >&2
+    echo "错误：--only 仅支持 diagram | report | externals" >&2
     exit 2 ;;
 esac
 
 echo "目标 skills 目录：$TARGET_DIR"
 
-if [ "$INSTALL_DIAGRAM" -eq 1 ] || [ "$INSTALL_WORK" -eq 1 ]; then
-  echo "[内置 skill]"
+if [ "$INSTALL_DIAGRAM" -eq 1 ] || [ "$INSTALL_REPORT" -eq 1 ]; then
+  echo "[内置自包含 skill]"
   [ "$INSTALL_DIAGRAM" -eq 1 ] && link_builtin diagram
-  [ "$INSTALL_WORK" -eq 1 ] && link_builtin work
+  [ "$INSTALL_REPORT" -eq 1 ] && link_builtin report
 fi
 
 if [ "$INSTALL_EXTERNALS" -eq 1 ]; then

@@ -1,8 +1,8 @@
 # agent-kit
 
-极简、四层开放解耦的个人 Agent 工具箱，同时覆盖 Agent Work 与 Coding。
+按 `agentskills.io` 开放规范设计的极简个人 Agent 工具箱，四层对外开放，不绑定具体宿主、模型或公司平台。
 
-本仓库坚持零重复造轮子：只维护社区缺少的自研能力（`work` 日常工作总控、`diagram` 技术画图与 Lark 画板发布、`doc-check.py` 中文写法检查、通用规则与模板）；通用编码手艺（如 `mattpocock/skills`、`pstack`）通过 `externals.json` 与 `scripts/sync-externals.py` 直接挂载社区原版，不人工抄写改写。
+本仓库坚持零重复造轮子：只自研社区缺少、100% 自包含的两个核心 skill（`diagram` 技术画图与 Lark 画板发布、`report` 工程报告与技术评审方案写作）；通用编码手艺（如 `mattpocock/skills`、`pstack`）通过 `externals.json` 与脚本直接挂载社区原版。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
@@ -14,27 +14,25 @@
 | --- | --- | --- |
 | 宿主与指挥塔层 | 优先承接当前 ADE 或编辑器的原生编排与工作区能力；无外部宿主时退回标准 `git worktree` | 切换宿主官方 skill 并改本机规则，本仓库不改 |
 | 模型引擎层 | 按统筹终审、实现验证、大上下文调研分工 | 具体模型映射写在本机配置 |
-| 通用方法论层 | 自研只保留 `work` 与 `diagram` 两个入口；外部编码 skill 按 `externals.json` 精选原生直装 | 改清单或跑同步脚本即可增删升级 |
+| 通用方法论层 | 自研两个自包含 skill（`diagram`、`report`）；外部编码 skill 按 `externals.json` 精选原生直装 | 改清单或跑同步脚本即可增删升级 |
 | 业务与平台层 | 通过 `shared/business-context.md` 与 `~/.agents/agent-kit.local.md` 接入业务 skill 和内部平台工具 | 更换业务或环境时整层替换 |
 
 ## 安装和更新
 
+按需把外部原生编码 skill（`externals.json`）与自包含的 `diagram`、`report` 一步安装进大项目或全局：
+
 ```bash
 git clone https://github.com/minchowang/agent-kit.git
 cd agent-kit
-./scripts/install.sh
-```
 
-按需把外部原生编码 skill（`externals.json`）和画图 skill（`diagram`）一步安装进某个大项目或全局：
-
-```bash
-./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram
+./scripts/setup-project.sh --global                                       # 全局安装（~/.agents/skills + 自动同步 Claude）
+./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram + report
 ./scripts/setup-project.sh --project /path/to/big-project --only diagram  # 只装画图 skill
+./scripts/setup-project.sh --project /path/to/big-project --only report   # 只装报告/方案写作 skill
 ./scripts/setup-project.sh --project /path/to/big-project --offline       # 离线复用本机缓存
-./scripts/setup-project.sh --global                                       # 全局安装（含 work + diagram + 外部 skill）
 ```
 
-也可以单独管理外部源（支持对大仓库做 sparse-checkout，只拉所需子目录）：
+也可以单独管理外部源（对大仓库自动用 sparse-checkout，每次在线运行都会 `git fetch` 到目标分支最新提交）：
 
 ```bash
 python3 scripts/sync-externals.py --list
@@ -42,66 +40,51 @@ python3 scripts/sync-externals.py --source pstack --link
 python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/to/local --link
 ```
 
-确认 Codex、Claude Code、Antigravity（`agy`）和 Cursor 能看到同一套内容：
+仅安装本地规则与内置 skill（零联网），以及卸载和临时 HOME 隔离测试：
 
 ```bash
-ls -l "$HOME/.codex/AGENTS.md"
-ls -l "$HOME/.claude/agent-kit/AGENTS.md"
-ls -l "$HOME/.agents/skills"
-ls -l "$HOME/.claude/skills"
-```
-
-Codex、Antigravity 和 Cursor 直接读 `$HOME/.agents/skills`；Claude Code 读 `$HOME/.claude/skills`。本机如果已有独立的同步脚本维护 `~/.claude/skills` 镜像和冷库，让 `agent-kit` 只维护 `~/.agents/skills` 真身，其余客户端的软链交给本机同步脚本独占。
-
-卸载和测试（测试只使用临时目录，不改动当前用户的真实主目录）：
-
-```bash
+./scripts/install.sh
 ./scripts/uninstall.sh
 ./tests/test-install.sh
 ```
 
-## 内置的两个核心入口
+生态标准分发同样开箱支持：仓库已含 `.claude-plugin/marketplace.json`，且 `skills/diagram` 与 `skills/report` 均符合 `agentskills.io` 自包含结构，可直接通过 `npx skills`、Claude Marketplace、Codex、Antigravity（`agy`）或 Cursor 加载。
 
-### `work`：Agent Work 总控
+## 内置的两个自包含 Skill
 
-承接 6 个高频非编码工作场景，全部指南收在 `skills/work/references/`，按需加载，不产生多余顶层 skill 目录：
+### `diagram`：技术画图与 Lark 可编辑画板
 
-| 场景 | 参考文件 | 做什么 |
-| --- | --- | --- |
-| 汇报 report | `references/report.md` | 从提交、MR、台账与协作文档汇总日报、周报、月报 |
-| 整理 digest | `references/digest.md` | 把会议纪要、群消息、邮件整理成决定、待办和待确认项 |
-| 调研 research | `references/research.md` | 带来源的事实调研，交叉核对分歧与不确定点 |
-| 巡检 watch | `references/watch.md` | 定期检查 CI、告警、MR、任务进度，只报变化 |
-| 答疑 oncall | `references/oncall.md` | 群内提问与工单分类、查证据、起草回复与沉淀 FAQ |
-| 取数 data | `references/data.md` | 确认口径后只读取数并分析指标变化，结论附口径与 SQL |
+包内自带规范、色板、渲染器与预检脚本，单装即可运行：
 
-### `diagram`：技术画图与 Lark 画板发布
+- `references/guide.md` 与 `references/lark.md`：架构/时序/泳道/血缘/C4 画法与 Lark 画板发布核对；
+- `assets/`：`mermaid.json`、`style.css`、`skeleton.svg`、`whiteboard.json` 统一色板；
+- `scripts/render.py` 与 `scripts/check-plantuml.sh`：统一渲染 `.svg`/`.png` 与 PlantUML 预检。
 
-按 `templates/DIAGRAMS.md` 的统一样式与色板绘制架构图、流程图、时序图、状态图、泳道图、数据血缘图和 C4 图：
+### `report`：个人工程报告与技术方案写作（可扩展）
 
-- Mermaid 与 SVG 通过 `scripts/render-diagram.py` 按 `templates/diagrams/` 统一渲染出 `.svg` 与 `.png`；
-- 图和文档通过 `scripts/doc-check.py` 做样式与中文写法检查；
-- 发布到 Lark 可编辑画板遵循 `platforms/lark/diagrams.md`，PlantUML 发布前用 `platforms/lark/check-plantuml.sh` 预检。
+包内自带写法规范、模板与去 AI 味门禁，单装即可运行，后续可按需扩展更多文体：
+
+- `references/`：`weekly-report.md`（日报/周报）、`tech-design.md`（技术评审方案）、`writing-style.md`（中文去 AI 味规范）；
+- `assets/`：`REPORT.md`、`DESIGN.md`、`RCA.md`、`POSTMORTEM.md`；
+- `scripts/doc-check.py` + `scripts/vocab/`：机械检查文档 AI 腔、占位符、编号标签与图样式。
 
 ## 仓库目录结构
 
 ```text
 agent-kit/
-├── README.md
-├── AGENTS.md                       # 本仓库维护规范
-├── CLAUDE.md
+├── .claude-plugin/
+│   └── marketplace.json            # Claude Marketplace 标准清单
+├── README.md / LICENSE / AGENTS.md
 ├── externals.json                  # 外部原生 Coding skill 清单（mattpocock / pstack）
 ├── extras.md                       # 外部试用避坑记录
 ├── shared/
 │   ├── AGENTS.md                   # 四层开放通用规则与中文表达规范
 │   └── business-context.md         # 业务与平台层接入协议
-├── skills/
-│   ├── work/                       # Agent Work 总控（6 个场景收在 references/）
-│   └── diagram/                    # 技术画图与 Lark 可编辑画板发布
-├── platforms/
-│   └── lark/                       # Lark 画板发布与 PlantUML 预检
-├── templates/                      # 文档、画图色板、校验脚本与回溯示例（templates/backfill-acceptance/SKILL.md）
-├── scripts/                        # setup-project.sh / sync-externals.py / install.sh / doc-check.py / render-diagram.py
-├── evals/
-└── tests/
+├── skills/                         # 100% 自包含（agentskills.io 标准）
+│   ├── diagram/                    #   SKILL.md + references/ + scripts/ + assets/
+│   └── report/                     #   SKILL.md + references/ + scripts/ + assets/
+├── scripts/                        # setup-project.sh / sync-externals.py / install.sh / uninstall.sh / change-check.py
+├── templates/
+│   └── hooks/                      # claude / codex / cursor 校验 hook 脚手架
+└── tests/                          # test-install.sh + doc-check-cases.py + fixtures/
 ```
