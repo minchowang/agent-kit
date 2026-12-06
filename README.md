@@ -25,11 +25,19 @@ cd agent-kit
 ./scripts/install.sh
 ```
 
-同步并软链你在 `externals.json` 里精选的外部原生编码 skill（支持对大仓库做 sparse-checkout，只拉所需子目录）：
+按需把外部原生编码 skill（`externals.json`）和画图 skill（`diagram`）一步安装进某个大项目或全局：
+
+```bash
+./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram
+./scripts/setup-project.sh --project /path/to/big-project --only diagram  # 只装画图 skill
+./scripts/setup-project.sh --project /path/to/big-project --offline       # 离线复用本机缓存
+./scripts/setup-project.sh --global                                       # 全局安装（含 work + diagram + 外部 skill）
+```
+
+也可以单独管理外部源（支持对大仓库做 sparse-checkout，只拉所需子目录）：
 
 ```bash
 python3 scripts/sync-externals.py --list
-python3 scripts/sync-externals.py --link
 python3 scripts/sync-externals.py --source pstack --link
 python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/to/local --link
 ```
@@ -93,7 +101,7 @@ agent-kit/
 ├── platforms/
 │   └── lark/                       # Lark 画板发布与 PlantUML 预检
 ├── templates/                      # 文档、画图色板、校验脚本与回溯示例（templates/backfill-acceptance/SKILL.md）
-├── scripts/                        # sync-externals.py / install.sh / uninstall.sh / doc-check.py / render-diagram.py
+├── scripts/                        # setup-project.sh / sync-externals.py / install.sh / doc-check.py / render-diagram.py
 ├── evals/
 └── tests/
 ```

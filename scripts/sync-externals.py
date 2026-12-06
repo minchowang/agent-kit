@@ -6,8 +6,9 @@ by using sparse-checkout when sparse_subdir is declared.
 
 Examples:
   python3 scripts/sync-externals.py --list
+  python3 scripts/sync-externals.py --link
   python3 scripts/sync-externals.py --source pstack --link
-  python3 scripts/sync-externals.py --source mattpocock-skills --local-repo ~/.agents/vendor/mattpocock-skills --link
+  python3 scripts/sync-externals.py --target /path/to/project/.agents/skills --offline --link
 """
 import argparse
 import json
@@ -34,14 +35,31 @@ def load_manifest(path: Path):
     return data
 
 
-def sync_source(src, cache_root: Path, local_repo: Path = None, timeout: int = 120):
+def find_local_cache(sid: str, cache_root: Path):
+    candidates = [
+        cache_root / sid,
+        Path("~/.agents/vendor").expanduser() / sid,
+    ]
+    for path in candidates:
+        if path.is_dir():
+            return path.resolve()
+    return None
+
+
+def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = False, timeout: int = 120):
     sid = src["id"]
     dest = cache_root / sid
     if local_repo is not None:
         local_path = local_repo.expanduser().resolve(strict=True)
-        if not (local_path / ".git").exists() and not local_path.is_dir():
+        if not local_path.is_dir():
             raise RuntimeError("Invalid --local-repo: %s" % local_path)
         return local_path
+
+    if offline:
+        cached = find_local_cache(sid, cache_root)
+        if cached is None:
+            return None
+        return cached
 
     repo = src["repo"]
     ref = src.get("ref", "main")
@@ -97,7 +115,9 @@ def main():
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--source", help="Only process one source id from externals.json")
     parser.add_argument("--local-repo", type=Path, help="Use an existing local checkout offline (requires --source)")
-    parser.add_argument("--link", action="store_true", help="Symlink selected skills into target_skills_dir")
+    parser.add_argument("--target", type=Path, help="Override target skills directory (e.g. <project>/.agents/skills)")
+    parser.add_argument("--offline", action="store_true", help="Reuse local cache only; skip sources not cached locally")
+    parser.add_argument("--link", action="store_true", help="Symlink selected skills into target skills directory")
     parser.add_argument("--force", action="store_true", help="Relink existing symlinks pointing elsewhere")
     parser.add_argument("--timeout", type=int, default=120, help="Per-git-command timeout in seconds")
     parser.add_argument("--list", action="store_true", help="List declared external sources and link status")
@@ -105,7 +125,7 @@ def main():
 
     data = load_manifest(args.manifest)
     cache_root = Path(data["cache_dir"]).expanduser()
-    target_dir = Path(data["target_skills_dir"]).expanduser()
+    target_dir = (args.target or Path(data["target_skills_dir"])).expanduser()
     sources = data["sources"]
 
     if args.source:
@@ -118,8 +138,8 @@ def main():
     if args.list:
         for src in sources:
             sid = src["id"]
-            cached = (cache_root / sid).exists()
-            print(f"[{sid}] repo={src['repo']} sparse={src.get('sparse_subdir') or '-'} cached={'yes' if cached else 'no'}")
+            cached = find_local_cache(sid, cache_root)
+            print(f"[{sid}] repo={src['repo']} sparse={src.get('sparse_subdir') or '-'} cached={cached or 'no'}")
             for item in src["skills"]:
                 dst = target_dir / item["name"]
                 status = "linked" if dst.is_symlink() and dst.exists() else ("exists" if dst.exists() else "missing")
@@ -127,7 +147,10 @@ def main():
         return 0
 
     for src in sources:
-        root = sync_source(src, cache_root, local_repo=args.local_repo, timeout=args.timeout)
+        root = sync_source(src, cache_root, local_repo=args.local_repo, offline=args.offline, timeout=args.timeout)
+        if root is None:
+            print(f"[SKIPPED offline] {src['id']}: not cached locally; run without --offline on a GitHub-reachable host")
+            continue
         print(f"[SYNCED] {src['id']} -> {root}")
         if args.link:
             for name, state, origin in link_skills(src, root, target_dir, force=args.force):
