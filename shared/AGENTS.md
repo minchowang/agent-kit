@@ -40,7 +40,7 @@
 
 需要编写日报/周报/月报、技术评审方案、排障或复盘报告，或做中文去 AI 味检查时，用 `report`。
 
-通用编码手艺（需求拷问、代码深读、英文/中文去 AI 味、通用 Mermaid 绘图、跨会话交接）直接交给按 `externals.json` 原生安装的外部 Skill（`mattpocock/skills`、`pstack`、`humanizer-zh`、`mermaid-diagram`），本仓库不重复维护。多 Agent 对抗评审与并行验证交由当前宿主编排原语负责。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
+通用编码手艺（需求拷问、代码深读、英文去 AI 味、通用 Mermaid 绘图、跨会话交接）直接交给按 `externals.json` 原生安装的外部 Skill（`mattpocock/skills`、`pstack`、`mermaid-diagram`），本仓库不重复维护。多 Agent 对抗评审与并行验证交由当前宿主编排原语负责。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
 
 对外发送消息、建/改协作文档或发邮件前必须先给用户看完整草稿并获确认，不替用户答应需求或排期；只读查大表前先确认口径与规模并加分区过滤和 `limit`。
 
