@@ -39,6 +39,10 @@
         {
           "name": "unslop",
           "path": "pstack/skills/unslop"
+        },
+        {
+          "name": "technical-writing",
+          "path": "pstack/skills/technical-writing"
         }
       ]
     },

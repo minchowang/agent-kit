@@ -60,7 +60,7 @@ python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/
 | --- | --- | --- |
 | 需求模糊，逼清边界与决策树 | `grill-me` / `grilling` | 社区：`mattpocock-skills` |
 | 改老代码前摸清调用链与历史背景 | `how` / `why` | 社区：`pstack` |
-| 英文技术文档、PR 与代码注释去 AI 味 | `unslop` | 社区：`pstack` |
+| 通用技术文档写作、README/RFC 润色与去 AI 味（中英文输出均适用） | `technical-writing` / `unslop` | 社区：`pstack` |
 | 本地 Markdown 通用 Mermaid 绘图与自检 | `mermaid-diagram` | 社区：`mgranberry/mermaid-diagram-skill` |
 | 发布 Lark 可编辑画板、PlantUML 预检与统一色板 SVG/PNG 渲染 | `diagram` | 自研补位（飞书/Lark 适配） |
 | 写日报/周报、技术评审方案与脚本硬检查 | `report` | 自研补位（含 `doc-check.py`） |
