@@ -21,20 +21,21 @@
   例如：
 
   ````markdown
-  ### 版本探测
+  ### 配送预计时间查询
 
-  判断存储侧 ingest 服务支持哪个版本。
+  根据收货区域与配送等级计算订单预计送达时间。
 
-  - `POST /api/v2/seq/task/ingest/version`
+  - `POST /api/v2/orders/delivery-estimate`
 
   ```bash
-  curl -X POST 'https://<测试环境域名>/api/v2/seq/task/ingest/version' \
+  curl -X POST 'https://<测试环境域名>/api/v2/orders/delivery-estimate' \
     -H 'Content-Type: application/json' \
-    -d '{"psm": "data.index.demo", "dcs": ["yg", "hj"], "storage_type": "usdb", "cluster": "default", "region": "cn"}'
+    -H "Authorization: Bearer $TOKEN" \
+    -d '{"order_id": "ord_10042", "regions": ["us-east", "eu-west"], "tier": "express"}'
   ```
 
   ```jsonc
-  {"code": 0, "msg": "", "data": {"ingest_version": "v1"}}  // v1：index、usdb v1；v2：usdb v2
+  {"code": 0, "msg": "", "data": {"eta_minutes": 45, "version": "v2"}}  // v1：静态规则；v2：实时运力估算
   ```
   ````
 
