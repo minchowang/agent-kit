@@ -38,7 +38,7 @@ classDef untouched fill:#faf9f5,stroke:#b4b2a9,color:#73726c
 | `title`、`subtitle`、`label`、`note`、`strong` | 图名、副标题、连线标签、注释、加粗 |
 | `bg`、`arrowhead` | 画布底色和箭头，骨架里已经用好，不用改 |
 
-- `doc-check.py` 会拦下图里改主题、写 `style` 属性和用了色板以外的颜色。色板只在 `assets/` 里改，改完所有图重新跑一次 `scripts/render.py`。
+- 禁止在图里局部覆写主题、内联 `style` 属性或使用统一色板之外的颜色。色板只在 `assets/` 里改，改完所有图重新跑一次 `scripts/render.py`。
 
 ## 画法
 

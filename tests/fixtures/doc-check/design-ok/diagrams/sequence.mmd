@@ -1,9 +1,0 @@
-sequenceDiagram
-  participant W as web
-  participant O as order-api
-  participant D as delivery-service
-  W->>O: GetCart【复用】
-  W->>O: POST /orders【改】
-  O->>D: QueryEta【增】
-  D-->>O: +estimated_delivery_at
-  O-->>W: CreateOrderResp【改】+estimated_delivery_at

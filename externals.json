@@ -8,18 +8,28 @@
       "repo": "https://github.com/mattpocock/skills.git",
       "ref": "main",
       "skills": [
-        {
-          "name": "grilling",
-          "path": "skills/productivity/grilling"
-        },
-        {
-          "name": "grill-me",
-          "path": "skills/productivity/grill-me"
-        },
-        {
-          "name": "handoff",
-          "path": "skills/productivity/handoff"
-        }
+        { "name": "setup-matt-pocock-skills", "path": "skills/engineering/setup-matt-pocock-skills" },
+        { "name": "ask-matt", "path": "skills/engineering/ask-matt" },
+        { "name": "grilling", "path": "skills/productivity/grilling" },
+        { "name": "grill-me", "path": "skills/productivity/grill-me" },
+        { "name": "grill-with-docs", "path": "skills/engineering/grill-with-docs" },
+        { "name": "domain-modeling", "path": "skills/engineering/domain-modeling" },
+        { "name": "wayfinder", "path": "skills/engineering/wayfinder" },
+        { "name": "research", "path": "skills/engineering/research" },
+        { "name": "prototype", "path": "skills/engineering/prototype" },
+        { "name": "to-spec", "path": "skills/engineering/to-spec" },
+        { "name": "to-tickets", "path": "skills/engineering/to-tickets" },
+        { "name": "implement", "path": "skills/engineering/implement" },
+        { "name": "implement-spec", "path": "skills/engineering/implement-spec" },
+        { "name": "tdd", "path": "skills/engineering/tdd" },
+        { "name": "diagnosing-bugs", "path": "skills/engineering/diagnosing-bugs" },
+        { "name": "codebase-design", "path": "skills/engineering/codebase-design" },
+        { "name": "improve-codebase-architecture", "path": "skills/engineering/improve-codebase-architecture" },
+        { "name": "code-review", "path": "skills/engineering/code-review" },
+        { "name": "pr", "path": "skills/engineering/pr" },
+        { "name": "retro", "path": "skills/engineering/retro" },
+        { "name": "writing-for-agents", "path": "skills/productivity/writing-for-agents" },
+        { "name": "handoff", "path": "skills/productivity/handoff" }
       ]
     },
     {
@@ -28,22 +38,29 @@
       "ref": "main",
       "sparse_subdir": "pstack",
       "skills": [
-        {
-          "name": "how",
-          "path": "pstack/skills/how"
-        },
-        {
-          "name": "why",
-          "path": "pstack/skills/why"
-        },
-        {
-          "name": "unslop",
-          "path": "pstack/skills/unslop"
-        },
-        {
-          "name": "technical-writing",
-          "path": "pstack/skills/technical-writing"
-        }
+        { "name": "how", "path": "pstack/skills/how" },
+        { "name": "why", "path": "pstack/skills/why" },
+        { "name": "reframe", "path": "pstack/skills/reframe" },
+        { "name": "sharpen", "path": "pstack/skills/sharpen" },
+        { "name": "architect", "path": "pstack/skills/architect" },
+        { "name": "technical-writing", "path": "pstack/skills/technical-writing" },
+        { "name": "unslop", "path": "pstack/skills/unslop" },
+        { "name": "principle-subtract-before-you-add", "path": "pstack/skills/principle-subtract-before-you-add" },
+        { "name": "correct", "path": "pstack/skills/correct" },
+        { "name": "benchmark-checklist", "path": "pstack/skills/benchmark-checklist" }
+      ]
+    },
+    {
+      "id": "anthropics-skills",
+      "repo": "https://github.com/anthropics/skills.git",
+      "ref": "main",
+      "sparse_subdirs": [
+        "skills/internal-comms",
+        "skills/doc-coauthoring"
+      ],
+      "skills": [
+        { "name": "internal-comms", "path": "skills/internal-comms" },
+        { "name": "doc-coauthoring", "path": "skills/doc-coauthoring" }
       ]
     },
     {
@@ -51,10 +68,7 @@
       "repo": "https://github.com/mgranberry/mermaid-diagram-skill.git",
       "ref": "main",
       "skills": [
-        {
-          "name": "mermaid-diagram",
-          "path": "."
-        }
+        { "name": "mermaid-diagram", "path": "." }
       ]
     }
   ]

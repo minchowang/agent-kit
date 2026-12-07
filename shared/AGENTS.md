@@ -36,15 +36,13 @@
 
 ## 何时才用 skill
 
-需要绘制架构图、时序图、泳道图、数据血缘图、SVG 渲染或发布 Lark 可编辑画板时，用 `diagram`。
+需要发布飞书/Lark 可编辑画板、做 PlantUML 预检或按统一色板渲染 SVG/PNG 时，用 `diagram`；纯本地 Markdown 通用 Mermaid 绘图交给外部 `mermaid-diagram`。
 
-需要编写日报/周报/月报、技术评审方案、排障或复盘报告，或做中文去 AI 味检查时，用 `report`。
-
-通用编码与写作手艺（需求拷问、代码深读、通用技术写作与去 AI 味、通用 Mermaid 绘图、跨会话交接）直接交给按 `externals.json` 原生安装的外部 Skill（`mattpocock/skills`、`pstack`、`mermaid-diagram`），本仓库不重复维护；英文 skill 同样可用于指导中文文档写作，输出中文时遵循下方「中文表达」规范。多 Agent 对抗评审与并行验证交由当前宿主编排原语负责。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
+完整研发工作流与通用写作（需求拷问、老代码深读、问题重构、规格拆单、TDD 实现、Bug 排障、架构深化、代码瘦身、双轴评审、技术写作与去 AI 味、汇报与方案共创、复盘与跨会话交接）直接交给按 `externals.json` 原生安装的社区 Skill（`mattpocock/skills`、`pstack`、`anthropics/skills`、`mermaid-diagram`），本仓库不重复维护；英文 skill 同样可用于指导中文产出，输出中文时遵循下方「中文表达」规范。多 Agent 对抗评审与并行验证交由当前宿主编排原语负责。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
 
 对外发送消息、建/改协作文档或发邮件前必须先给用户看完整草稿并获确认，不替用户答应需求或排期；只读查大表前先确认口径与规模并加分区过滤和 `limit`。
 
-Codex 用 `$diagram` 或 `$report`，Claude Code 和 Cursor 用同名的 `/` 命令。Antigravity 直接从 `~/.agents/skills` 读取同名 Skill。
+Codex 用 `$<skill>`，Claude Code 和 Cursor 用同名的 `/` 命令。Antigravity 直接从 `~/.agents/skills` 读取同名 Skill。
 
 ## 中文表达
 
@@ -56,7 +54,7 @@ Codex 用 `$diagram` 或 `$report`，Claude Code 和 Cursor 用同名的 `/` 命
 - 不用「不是 X 而是 Y」和它的变体（「不在 A，而在 B」「看似 X 实则 Y」「你以为 X 其实 Y」）、加粗冒号排比、凑数的三连罗列、给标题编号或用「三板斧」这类量词当标题、标题里的破折号、元话语（「值得深思」「综上所述」）和捧场话（「好问题」「希望对你有帮助」）。
 - 用有实际动作的动词，少用「进行」「实现」「完成」；用具体数字代替「显著」「大幅」。词要配得上它形容的对象。比喻只用来解释读者不懂的概念，不拿来论证。
 - 相邻两句合成一句不丢信息就合成一句，整段可删就删。不写「先铺垫、再展开、最后小结」。平视读者，不居高临下，也不讨好。
-- 写成文件的长文，用 `python3 ~/.agents/skills/report/scripts/doc-check.py --no-external <文件>` 查一遍机械问题。
+- 长文定稿前配合 `unslop` / `technical-writing` 通读精简，重要评审方案配合 `doc-coauthoring` 做独立读者测试。
 
 ## 证据
 

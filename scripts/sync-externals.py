@@ -77,11 +77,21 @@ def is_managed_symlink(dst: Path, sid: str, cache_root: Path) -> bool:
     return False
 
 
-def apply_sparse_checkout(dest: Path, sparse: str, timeout: int):
+def get_sparse_paths(src):
+    if src.get("sparse_subdirs"):
+        return [str(p).strip("/") for p in src["sparse_subdirs"] if str(p).strip("/")]
+    if src.get("sparse_subdir"):
+        val = str(src["sparse_subdir"]).strip("/")
+        return [val] if val else []
+    return []
+
+
+def apply_sparse_checkout(dest: Path, sparse_paths, timeout: int):
     run(["git", "-C", str(dest), "config", "core.sparseCheckout", "true"], timeout=timeout)
     sparse_file = dest / ".git" / "info" / "sparse-checkout"
     sparse_file.parent.mkdir(parents=True, exist_ok=True)
-    sparse_file.write_text("/" + sparse.strip("/") + "/\n", encoding="utf-8")
+    lines = ["/" + p.strip("/") + "/" for p in sparse_paths]
+    sparse_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def validate_existing_cache(dest: Path, expected_repo: str, timeout: int):
@@ -111,23 +121,23 @@ def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = 
 
     repo = src["repo"]
     ref = src.get("ref", "main")
-    sparse = src.get("sparse_subdir")
+    sparse_paths = get_sparse_paths(src)
     cache_root.mkdir(parents=True, exist_ok=True)
 
     if os.path.lexists(dest):
         validate_existing_cache(dest, repo, timeout)
-        if sparse:
-            apply_sparse_checkout(dest, sparse, timeout)
+        if sparse_paths:
+            apply_sparse_checkout(dest, sparse_paths, timeout)
         run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", ref], timeout=timeout)
         run(["git", "-C", str(dest), "checkout", "-f", "FETCH_HEAD"], timeout=timeout)
     else:
         cmd = ["git", "clone", "--depth", "1", "--branch", ref]
-        if sparse:
+        if sparse_paths:
             cmd.extend(["--filter=blob:none", "--no-checkout"])
         cmd.extend([repo, str(dest)])
         run(cmd, timeout=timeout)
-        if sparse:
-            apply_sparse_checkout(dest, sparse, timeout)
+        if sparse_paths:
+            apply_sparse_checkout(dest, sparse_paths, timeout)
             run(["git", "-C", str(dest), "checkout", "-f", "HEAD"], timeout=timeout)
     return dest.resolve()
 
@@ -223,7 +233,8 @@ def main():
         for src in sources:
             sid = src["id"]
             cached = find_local_cache(sid, cache_root)
-            print(f"[{sid}] repo={src['repo']} sparse={src.get('sparse_subdir') or '-'} cached={cached or 'no'}")
+            sparse_label = ",".join(get_sparse_paths(src)) or "-"
+            print(f"[{sid}] repo={src['repo']} sparse={sparse_label} cached={cached or 'no'}")
             for item in src["skills"]:
                 dst = target_dir / item["name"]
                 if dst.is_symlink():

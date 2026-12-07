@@ -9,8 +9,8 @@ MARKER_SKILL='agent-kit:skill'
 MARKER_BEGIN='<!-- agent-kit:begin -->'
 MARKER_END='<!-- agent-kit:end -->'
 MANIFEST_HEADER='agent-kit-manifest-v1'
-SKILL_NAMES='diagram report'
-RETIRED_SKILL_NAMES='work dev dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-options dev-audit dev-retro dev-rca dev-runbook work-report work-digest work-research work-watch work-oncall work-data plan spec check-spec review-spec recon deliver deliver-recon deliver-design deliver-plan deliver-build deliver-review deliver-verify options cross redteam history handover retro'
+SKILL_NAMES='diagram'
+RETIRED_SKILL_NAMES='report work dev dev-explore dev-design dev-plan dev-build dev-review dev-verify dev-options dev-audit dev-retro dev-rca dev-runbook work-report work-digest work-research work-watch work-oncall work-data plan spec check-spec review-spec recon deliver deliver-recon deliver-design deliver-plan deliver-build deliver-review deliver-verify options cross redteam history handover retro'
 
 die() {
   printf '错误：%s\n' "$1" >&2

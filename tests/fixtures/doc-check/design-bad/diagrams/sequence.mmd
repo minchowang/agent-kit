@@ -1,8 +1,0 @@
-sequenceDiagram
-  participant W as web
-  participant O as order-api
-  participant D as delivery-service
-  W->>O: POST /orders【改】
-  O->>D: QueryEta【改】
-  D-->>O: +estimated_delivery_at
-  O-->>W: GetUser【复用】+estimated_delivery_at
