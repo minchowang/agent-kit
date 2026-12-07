@@ -61,15 +61,16 @@ python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/
 | 评估改动爆炸半径，防改爆上下游 | `blast-radius` | 社区：`pstack` |
 | 提 MR 前对抗挑刺，消灭隐蔽缺陷 | `interrogate` | 社区：`pstack` |
 | 中文文本语感润色与去 AI 味改写 | `humanizer-zh` | 社区：`op7418/Humanizer-zh` |
-| 画架构/时序/泳道/血缘图与发 Lark 画板 | `diagram` | 自研补位（含统一渲染与预检） |
+| 本地 Markdown 通用 Mermaid 绘图与自检 | `mermaid-diagram` | 社区：`mgranberry/mermaid-diagram-skill` |
+| 发布 Lark 可编辑画板、PlantUML 预检与统一色板 SVG/PNG 渲染 | `diagram` | 自研补位（飞书/Lark 适配） |
 | 写日报/周报、技术评审方案与脚本硬检查 | `report` | 自研补位（含 `doc-check.py`） |
 | 长会话换线程或切模型无损交接 | `handoff` | 社区：`mattpocock-skills` |
 
 ## 内置的两个自包含 Skill
 
-### `diagram`：技术画图与 Lark 可编辑画板
+### `diagram`：Lark 可编辑画板适配与统一色板渲染
 
-包内自带规范、色板、渲染器与预检脚本，单装即可运行：
+纯本地 Markdown 通用 Mermaid 绘图交由社区 `mermaid-diagram`，本 skill 专注补齐飞书/Lark 画板发布与统一色板出图，包内完全自包含：
 
 - `references/guide.md` 与 `references/lark.md`：架构/时序/泳道/血缘/C4 画法与 Lark 画板发布核对；
 - `assets/`：`mermaid.json`、`style.css`、`skeleton.svg`、`whiteboard.json` 统一色板；

@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: 技术画图与协作画板发布：绘制架构图、流程图、时序图、状态图、泳道图、数据血缘图、ER 图和 C4 图；按统一色板与样式输出 ASCII、Mermaid、PlantUML 或 SVG/PNG，并支持发布为 Lark 可编辑画板与节点校验。用户要求画架构图、画时序图、画泳道图、画血缘图、渲染图、把图写进飞书/Lark 文档画板时使用。
+description: 飞书/Lark 可编辑画板适配与统一色板出图：将 Mermaid、PlantUML 或画板 DSL 发布为 Lark 可编辑画板并做节点/预览校验，或按统一色板渲染 SVG/PNG（泳道图、血缘图、架构图）。纯本地 Markdown 的通用 Mermaid 绘图优先交由社区 mermaid-diagram skill。
 license: MIT
 metadata:
   version: "1.0.0"
@@ -12,13 +12,12 @@ metadata:
 
 ## 何时使用
 
-- 需要用图讲清系统架构、调用时序、状态流转、泳道分工、数据血缘或 C4 分层。
-- 需要把 Mermaid / SVG 源文件按统一色板渲染为可交付的 `.svg` / `.png`。
-- 需要把技术图以可编辑画板的形式发布到 Lark / 飞书文档并做节点与预览核对。
+- 需要把 Mermaid、PlantUML 或画板 DSL 发布为 **Lark / 飞书文档的可编辑画板**，并做 PlantUML 预检、节点回读与预览核对。
+- 需要按统一色板把 `.mmd` / `.svg` 渲染为可交付的 `.svg` / `.png`（如正式泳道图、数据血缘图、架构图）。
 
 ## 何时不用
 
-只需纯文字或一张简单表格就能说清时不用强行画图；需要统计图表或报表大盘时直接走取数/BI 工具。
+只需在本地 Markdown 文档里画通用 Mermaid 图时，直接用社区的 `mermaid-diagram` skill；只需文字或简单表格就能说清时不用画图；统计报表走取数/BI 工具。
 
 ## 包内资源（100% 自包含）
 

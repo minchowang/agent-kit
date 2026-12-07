@@ -56,6 +56,17 @@
           "path": "."
         }
       ]
+    },
+    {
+      "id": "mermaid-diagram",
+      "repo": "https://github.com/mgranberry/mermaid-diagram-skill.git",
+      "ref": "main",
+      "skills": [
+        {
+          "name": "mermaid-diagram",
+          "path": "."
+        }
+      ]
     }
   ]
 }
