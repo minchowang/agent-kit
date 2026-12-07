@@ -40,13 +40,15 @@ python3 scripts/sync-externals.py --source pstack --link
 python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/to/local --link
 ```
 
-仅安装本地规则与内置 skill（零联网），以及卸载和临时 HOME 隔离测试：
+仅安装全局规则（`shared/AGENTS.md`）与内置 skill（零联网，写入卸载清单供 `uninstall.sh` 精确清理），以及运行临时 `HOME` 隔离测试：
 
 ```bash
 ./scripts/install.sh
 ./scripts/uninstall.sh
 ./tests/test-install.sh
 ```
+
+脚本分工：`setup-project.sh` 负责把内置 skill 和外部原生 skill 按需软链进项目或全局（不写卸载清单，全局模式仅在存在 `~/.agents/bin/sync-skills.py` 时顺手同步客户端软链）；`install.sh` / `uninstall.sh` 负责管理全局规则与内置 skill 的受管安装和卸载。
 
 生态标准分发同样开箱支持：仓库已含 `.claude-plugin/marketplace.json`，且 `skills/diagram` 与 `skills/report` 均符合 `agentskills.io` 自包含结构，可直接通过 `npx skills`、Claude Marketplace、Codex、Antigravity（`agy`）或 Cursor 加载。
 
@@ -58,8 +60,7 @@ python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/
 | --- | --- | --- |
 | 需求模糊，逼清边界与决策树 | `grill-me` / `grilling` | 社区：`mattpocock-skills` |
 | 改老代码前摸清调用链与历史背景 | `how` / `why` | 社区：`pstack` |
-| 评估改动爆炸半径，防改爆上下游 | `blast-radius` | 社区：`pstack` |
-| 提 MR 前对抗挑刺，消灭隐蔽缺陷 | `interrogate` | 社区：`pstack` |
+| 英文技术文档、PR 与代码注释去 AI 味 | `unslop` | 社区：`pstack` |
 | 中文文本语感润色与去 AI 味改写 | `humanizer-zh` | 社区：`op7418/Humanizer-zh` |
 | 本地 Markdown 通用 Mermaid 绘图与自检 | `mermaid-diagram` | 社区：`mgranberry/mermaid-diagram-skill` |
 | 发布 Lark 可编辑画板、PlantUML 预检与统一色板 SVG/PNG 渲染 | `diagram` | 自研补位（飞书/Lark 适配） |

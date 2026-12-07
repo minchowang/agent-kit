@@ -417,17 +417,27 @@ def check_scale(found, lines):
         found.append((0, "规模", "标了假设的数字没有放进「待决策」"))
 
 
+PALETTE_FILES = ("style.css", "mermaid.json", "whiteboard.json")
+# 内置统一色板兜底，保证单独安装 report（未安装 diagram）时也能检查图样式。
+BUILTIN_PALETTE = frozenset({
+    "#141413", "#3a8a55", "#3d3d3a", "#3f8f85", "#73726c", "#7c6bc4",
+    "#8a8880", "#b4b2a9", "#c08a1e", "#d0694a", "#e3f1ef", "#ece9f7",
+    "#efeeea", "#f1efe8", "#f9e6df", "#faf9f5", "#fbf0d9",
+})
+
+
 def _resolve_style_dir():
-    skill_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    real_root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    link_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     candidates = [
-        os.path.join(skill_root, "..", "diagram", "assets"),
+        os.path.join(real_root, "..", "diagram", "assets"),
+        os.path.join(link_root, "..", "diagram", "assets"),
         os.path.expanduser("~/.agents/skills/diagram/assets"),
-        os.path.join(skill_root, "templates", "diagrams"),
     ]
     for path in candidates:
-        if os.path.isdir(path):
-            return os.path.abspath(path)
-    return candidates[0]
+        if all(os.path.isfile(os.path.join(path, name)) for name in PALETTE_FILES):
+            return os.path.realpath(path)
+    return None
 
 
 STYLE_DIR = _resolve_style_dir()
@@ -446,8 +456,14 @@ def norm_color(value):
 
 @functools.lru_cache(maxsize=None)
 def palette():
-    text = "".join(open(os.path.join(STYLE_DIR, n), encoding="utf-8").read() for n in ("style.css", "mermaid.json", "whiteboard.json"))
-    return {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
+    if not STYLE_DIR:
+        return set(BUILTIN_PALETTE)
+    try:
+        text = "".join(open(os.path.join(STYLE_DIR, n), encoding="utf-8").read() for n in PALETTE_FILES)
+    except OSError:
+        return set(BUILTIN_PALETTE)
+    colors = {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
+    return colors or set(BUILTIN_PALETTE)
 
 
 def check_diagram(path):
@@ -463,12 +479,12 @@ def check_diagram(path):
         colors = re.findall(r"#[0-9a-fA-F]{3,8}\b", body)
     elif path.endswith(".mmd"):
         if re.search(r"%%\{\s*init", text):
-            found.append((0, "图样式", f"{name}：不在图里改主题，主题统一用 templates/diagrams/mermaid.json"))
+            found.append((0, "图样式", f"{name}：不在图里改主题，主题统一用 diagram skill 的 assets/mermaid.json"))
         if re.search(r"^\s*style\s", text, re.M):
             found.append((0, "图样式", f"{name}：用 classDef 的统一类，不写 style 语句"))
     else:
         if "agent-kit:style-begin" not in text:
-            found.append((0, "图样式", f"{name}：没有套用统一样式，运行 scripts/render-diagram.py"))
+            found.append((0, "图样式", f"{name}：没有套用统一样式，运行 diagram skill 的 scripts/render.py"))
         if re.search(r"\sstyle\s*=", body):
             found.append((0, "图样式", f"{name}：用样式类，不写 style 属性"))
     for color in sorted({norm_color(c) for c in colors if not c.lower().startswith("url(")} - palette() - NEUTRAL):

@@ -9,8 +9,9 @@
 #   ./scripts/setup-project.sh --global                                       # 装进 ~/.agents/skills（并同步 Claude）
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 PROJECT=""
+PROJECT_PHYS=""
 GLOBAL=0
 ONLY=""
 OFFLINE=0
@@ -85,13 +86,35 @@ fi
 
 if [ "$GLOBAL" -eq 1 ]; then
   TARGET_DIR="$HOME/.agents/skills"
+  if [ -L "$TARGET_DIR" ]; then
+    echo "错误：拒绝写入软链目标目录：$TARGET_DIR" >&2
+    exit 1
+  fi
+  mkdir -p "$TARGET_DIR"
 else
   mkdir -p "$PROJECT"
-  TARGET_DIR="$(cd "$PROJECT" && pwd)/.agents/skills"
+  PROJECT_PHYS="$(cd "$PROJECT" && pwd -P)"
+  if [ -L "$PROJECT_PHYS/.agents" ]; then
+    echo "错误：项目 .agents 是软链，拒绝越界写入：$PROJECT_PHYS/.agents" >&2
+    exit 1
+  fi
+  if [ -L "$PROJECT_PHYS/.agents/skills" ]; then
+    echo "错误：项目 .agents/skills 是软链，拒绝越界写入：$PROJECT_PHYS/.agents/skills" >&2
+    exit 1
+  fi
+  TARGET_DIR="$PROJECT_PHYS/.agents/skills"
+  mkdir -p "$TARGET_DIR"
+  TARGET_PHYS="$(cd "$TARGET_DIR" && pwd -P)"
+  case "$TARGET_PHYS" in
+    "$PROJECT_PHYS"/*) ;;
+    *)
+      echo "错误：目标目录越出项目边界：$TARGET_PHYS" >&2
+      exit 1
+      ;;
+  esac
 fi
-mkdir -p "$TARGET_DIR"
 
-link_builtin() {
+preflight_builtin() {
   local name="$1"
   local src="$ROOT/skills/$name"
   local dst="$TARGET_DIR/$name"
@@ -100,18 +123,33 @@ link_builtin() {
     local cur
     cur="$(cd -P "$dst" 2>/dev/null && pwd || true)"
     if [ "$cur" = "$src" ]; then
-      echo "  [ok] $name -> $src"
       return 0
     fi
-    if [ "$FORCE" -eq 1 ]; then
-      rm "$dst"
-    else
+    if [ "$FORCE" -ne 1 ]; then
       echo "错误：目标已存在指向他处的软链：$dst（加 --force 可改挂）" >&2
       exit 1
     fi
   elif [ -e "$dst" ]; then
     echo "错误：目标已存在非软链目录：$dst" >&2
     exit 1
+  fi
+}
+
+link_builtin() {
+  local name="$1"
+  local src="$ROOT/skills/$name"
+  local dst="$TARGET_DIR/$name"
+  if [ -L "$dst" ]; then
+    local cur
+    cur="$(cd -P "$dst" 2>/dev/null && pwd || true)"
+    if [ "$cur" = "$src" ]; then
+      echo "  [ok] $name -> $src"
+      return 0
+    fi
+    rm "$dst"
+    ln -s "$src" "$dst"
+    echo "  [relinked] $name -> $src"
+    return 0
   fi
   ln -s "$src" "$dst"
   echo "  [linked] $name -> $src"
@@ -136,6 +174,10 @@ esac
 
 echo "目标 skills 目录：$TARGET_DIR"
 
+# 先做内置 skill 全量冲突预检，避免部分写入
+[ "$INSTALL_DIAGRAM" -eq 1 ] && preflight_builtin diagram
+[ "$INSTALL_REPORT" -eq 1 ] && preflight_builtin report
+
 if [ "$INSTALL_DIAGRAM" -eq 1 ] || [ "$INSTALL_REPORT" -eq 1 ]; then
   echo "[内置自包含 skill]"
   [ "$INSTALL_DIAGRAM" -eq 1 ] && link_builtin diagram
@@ -145,6 +187,7 @@ fi
 if [ "$INSTALL_EXTERNALS" -eq 1 ]; then
   echo "[外部原生 skill]"
   EXT_ARGS=(--target "$TARGET_DIR" --link)
+  [ -n "$PROJECT_PHYS" ] && EXT_ARGS+=(--project-root "$PROJECT_PHYS")
   [ "$OFFLINE" -eq 1 ] && EXT_ARGS+=(--offline)
   [ "$FORCE" -eq 1 ] && EXT_ARGS+=(--force)
   [ -n "$SOURCE_FILTER" ] && EXT_ARGS+=(--source "$SOURCE_FILTER")

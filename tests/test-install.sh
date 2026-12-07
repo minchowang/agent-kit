@@ -289,7 +289,45 @@ proj_offline="$BASE/big project offline"
 "$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
 assert_symlink "$proj_offline/.agents/skills/diagram" "$root_phys/skills/diagram"
 assert_symlink "$proj_offline/.agents/skills/report" "$root_phys/skills/report"
-ok "setup-project.sh 按需安装内置画图/工作与外部 skill 通过"
+# 越界软链保护：项目 .agents/skills 指向外部目录时必须拒绝
+proj_escape="$BASE/project escape"
+trap_dir="$BASE/global trap"
+mkdir -p "$proj_escape/.agents" "$trap_dir"
+ln -s "$trap_dir" "$proj_escape/.agents/skills"
+if "$ROOT/scripts/setup-project.sh" --project "$proj_escape" --only diagram --force >/dev/null 2>&1; then
+  fail "setup-project 不应允许跟随项目内软链越界写入"
+fi
+[ ! -e "$trap_dir/diagram" ] || fail "越界写入保护失败：外部目录被修改"
+# sync-externals 缓存归属与 origin 校验
+ext_base="$BASE/ext test"
+ext_cache="$ext_base/cache"
+ext_target="$ext_base/target"
+ext_local="$ext_base/local-src"
+mkdir -p "$ext_cache/demo" "$ext_local/skills/hello" "$ext_target"
+printf -- '---\nname: hello\ndescription: demo\n---\n# hello\n' > "$ext_local/skills/hello/SKILL.md"
+cat > "$ext_base/externals.json" <<JSON
+{
+  "version": 1,
+  "cache_dir": "$ext_cache",
+  "target_skills_dir": "$ext_target",
+  "sources": [
+    {
+      "id": "demo",
+      "repo": "https://example.invalid/owner/demo.git",
+      "ref": "main",
+      "skills": [{"name": "hello", "path": "skills/hello"}]
+    }
+  ]
+}
+JSON
+git -C "$ext_cache/demo" -c user.email=t@example.com -c user.name=t init -q
+git -C "$ext_cache/demo" remote add origin https://example.invalid/wrong/repo.git
+if python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/externals.json" --source demo >/dev/null 2>&1; then
+  fail "sync-externals 应拒绝 origin 不匹配的缓存仓库"
+fi
+python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/externals.json" --source demo --local-repo "$ext_local" --target "$ext_target" --link >/dev/null || fail "sync-externals --local-repo 挂载失败"
+assert_symlink "$ext_target/hello" "$(cd -P "$ext_local/skills/hello" && pwd)"
+ok "setup-project.sh 与 sync-externals.py 越界/归属保护与离线挂载通过"
 grep -q '改动之后全文同步' "$ROOT/skills/report/references/writing-style.md" || fail "写作规范缺少全文同步"
 last_dir="$BASE/doc-check last"
 mkdir -p "$last_dir/.last"
@@ -308,6 +346,19 @@ for item in mermaid.json style.css skeleton.svg; do
   [ -f "$ROOT/skills/diagram/assets/$item" ] || fail "缺少统一图样式 $item"
 done
 python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$ROOT/skills/diagram/assets/skeleton.svg" >/dev/null || fail "骨架图应通过样式检查"
+# 独立安装 report（隔离环境中无 diagram skill）时，doc-check 仍可检查 SVG 与 DESIGN.md
+solo_home="$BASE/solo home"
+solo_report="$BASE/solo skills/report"
+mkdir -p "$solo_home" "$BASE/solo skills"
+cp -R "$ROOT/skills/report" "$solo_report"
+HOME="$solo_home" python3 "$solo_report/scripts/doc-check.py" --no-external "$ROOT/skills/diagram/assets/skeleton.svg" >/dev/null || fail "独立 report 检查骨架图不应缺色板报错"
+HOME="$solo_home" python3 "$solo_report/scripts/doc-check.py" --no-external "$ROOT/tests/fixtures/doc-check/design-ok" >/dev/null || fail "独立 report 检查完整 DESIGN.md 目录不应报错"
+bad_svg="$BASE/bad-color.svg"
+printf '<svg xmlns="http://www.w3.org/2000/svg"><!-- agent-kit:style-begin --><!-- agent-kit:style-end --><rect fill="#ff00ff"/></svg>\n' > "$bad_svg"
+if HOME="$solo_home" python3 "$solo_report/scripts/doc-check.py" --no-external "$bad_svg" > "$BASE/bad-svg.out" 2>&1; then
+  fail "独立 report 应拦住不在统一色板的 SVG 颜色"
+fi
+grep -q '\[图样式\]' "$BASE/bad-svg.out" || fail "独立 report 应报告图样式越界"
 python3 "$ROOT/skills/diagram/scripts/render.py" --help >/dev/null || fail "render-diagram --help 应正常退出"
 render_dir="$BASE/render dir"
 mkdir -p "$render_dir"
@@ -326,7 +377,17 @@ python3 "$ROOT/skills/report/scripts/doc-check.py" --no-external "$puml" >/dev/n
 if bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$puml" >/dev/null; then
   fail "发布 Lark 画板前应指出不支持的字体设置"
 fi
+puml_case="$BASE/case.puml"
+printf '@startuml\nSkinParam Sequence {\n  ArrowColor #141413\n}\n@enduml\n' > "$puml_case"
+if bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$puml_case" >/dev/null; then
+  fail "check-plantuml.sh 应对混合大小写 SkinParam 块状语法报错"
+fi
 bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$ROOT/tests/fixtures/doc-check/design-ok/diagrams/retry.puml" || fail "可发布的 PlantUML 应通过"
+# 陈旧路径与旧命令残留扫描
+if grep -rnE 'dev-design|dev-plan|work-report|templates/WRITING\.md|templates/DIAGRAMS\.md|templates/diagrams|render-diagram\.py|UPSTREAM\.md|platforms/feishu|platforms/lark' \
+  "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$ROOT/extras.md" "$ROOT/shared" "$ROOT/skills"; then
+  fail "仓库文档或 skill 内残留已废弃路径或旧命令引用"
+fi
 ok "统一图样式"
 ok "doc-check 检查技术方案的结构、图与接口清单一致性和图片"
 

@@ -37,12 +37,8 @@
           "path": "pstack/skills/why"
         },
         {
-          "name": "blast-radius",
-          "path": "pstack/skills/blast-radius"
-        },
-        {
-          "name": "interrogate",
-          "path": "pstack/skills/interrogate"
+          "name": "unslop",
+          "path": "pstack/skills/unslop"
         }
       ]
     },

@@ -35,15 +35,66 @@ def load_manifest(path: Path):
     return data
 
 
-def find_local_cache(sid: str, cache_root: Path):
-    candidates = [
+def normalize_repo_url(url: str) -> str:
+    value = url.strip().rstrip("/")
+    if value.endswith(".git"):
+        value = value[:-4]
+    return value
+
+
+def managed_roots(sid: str, cache_root: Path):
+    return [
         cache_root / sid,
         Path("~/.agents/vendor").expanduser() / sid,
     ]
-    for path in candidates:
-        if path.is_dir():
+
+
+def find_local_cache(sid: str, cache_root: Path):
+    for path in managed_roots(sid, cache_root):
+        if path.is_dir() and not path.is_symlink():
             return path.resolve()
     return None
+
+
+def is_within(child: Path, parent: Path) -> bool:
+    try:
+        child.resolve().relative_to(parent.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def is_managed_symlink(dst: Path, sid: str, cache_root: Path) -> bool:
+    if not dst.is_symlink():
+        return False
+    try:
+        resolved = dst.resolve()
+    except OSError:
+        return False
+    for base in managed_roots(sid, cache_root):
+        if base.exists() and is_within(resolved, base):
+            return True
+    return False
+
+
+def apply_sparse_checkout(dest: Path, sparse: str, timeout: int):
+    run(["git", "-C", str(dest), "config", "core.sparseCheckout", "true"], timeout=timeout)
+    sparse_file = dest / ".git" / "info" / "sparse-checkout"
+    sparse_file.parent.mkdir(parents=True, exist_ok=True)
+    sparse_file.write_text("/" + sparse.strip("/") + "/\n", encoding="utf-8")
+
+
+def validate_existing_cache(dest: Path, expected_repo: str, timeout: int):
+    if dest.is_symlink():
+        raise RuntimeError("Refusing to operate on symlink cache directory: %s" % dest)
+    git_dir = dest / ".git"
+    if git_dir.is_symlink() or not git_dir.is_dir():
+        raise RuntimeError("Cache path is not an owned standalone git repository: %s" % dest)
+    actual_repo = run(["git", "-C", str(dest), "remote", "get-url", "origin"], timeout=timeout)
+    if normalize_repo_url(actual_repo) != normalize_repo_url(expected_repo):
+        raise RuntimeError(
+            "Cache origin mismatch for %s: expected %s, got %s" % (dest, expected_repo, actual_repo)
+        )
 
 
 def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = False, timeout: int = 120):
@@ -56,39 +107,55 @@ def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = 
         return local_path
 
     if offline:
-        cached = find_local_cache(sid, cache_root)
-        if cached is None:
-            return None
-        return cached
+        return find_local_cache(sid, cache_root)
 
     repo = src["repo"]
     ref = src.get("ref", "main")
     sparse = src.get("sparse_subdir")
     cache_root.mkdir(parents=True, exist_ok=True)
 
-    if (dest / ".git").exists():
+    if os.path.lexists(dest):
+        validate_existing_cache(dest, repo, timeout)
+        if sparse:
+            apply_sparse_checkout(dest, sparse, timeout)
         run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", ref], timeout=timeout)
         run(["git", "-C", str(dest), "checkout", "-f", "FETCH_HEAD"], timeout=timeout)
     else:
-        if dest.exists():
-            raise RuntimeError("Cache path exists but is not a git repo: %s" % dest)
         cmd = ["git", "clone", "--depth", "1", "--branch", ref]
         if sparse:
             cmd.extend(["--filter=blob:none", "--no-checkout"])
         cmd.extend([repo, str(dest)])
         run(cmd, timeout=timeout)
         if sparse:
-            run(["git", "-C", str(dest), "config", "core.sparseCheckout", "true"], timeout=timeout)
-            sparse_file = dest / ".git" / "info" / "sparse-checkout"
-            sparse_file.parent.mkdir(parents=True, exist_ok=True)
-            sparse_file.write_text(sparse.strip("/") + "/\n", encoding="utf-8")
+            apply_sparse_checkout(dest, sparse, timeout)
             run(["git", "-C", str(dest), "checkout", "-f", "HEAD"], timeout=timeout)
-    return dest
+    return dest.resolve()
 
 
-def link_skills(src, source_root: Path, target_dir: Path, force: bool = False):
+def validate_target_dir(target_dir: Path, project_root: Path = None):
+    if target_dir.is_symlink():
+        raise RuntimeError("Refusing to link into symlink target directory: %s" % target_dir)
+    if project_root is None:
+        return
+    proj_real = project_root.expanduser().resolve(strict=True)
+    # Reject any symlink component between project_root and target_dir.
+    cur = target_dir
+    while True:
+        if os.path.lexists(cur) and cur.is_symlink():
+            raise RuntimeError("Refusing symlink component inside project target path: %s" % cur)
+        if cur == cur.parent:
+            break
+        if os.path.lexists(cur) and cur.resolve() == proj_real:
+            break
+        cur = cur.parent
     target_dir.mkdir(parents=True, exist_ok=True)
-    linked = []
+    if not is_within(target_dir, proj_real):
+        raise RuntimeError("Target directory escapes project root: %s (root: %s)" % (target_dir, proj_real))
+
+
+def plan_links(src, source_root: Path, target_dir: Path, cache_root: Path, force: bool = False):
+    sid = src["id"]
+    plan = []
     for item in src["skills"]:
         name = item["name"]
         origin = (source_root / item["path"]).resolve()
@@ -96,18 +163,34 @@ def link_skills(src, source_root: Path, target_dir: Path, force: bool = False):
             raise RuntimeError("Missing SKILL.md for %s at %s" % (name, origin))
         dst = target_dir / name
         if os.path.lexists(dst):
-            if dst.is_symlink() and dst.resolve() == origin:
-                linked.append((name, "ok", str(origin)))
-                continue
-            if not force:
-                raise RuntimeError("Target exists and differs: %s (pass --force to relink)" % dst)
             if dst.is_symlink():
-                dst.unlink()
-            else:
-                raise RuntimeError("Refusing to overwrite non-symlink directory: %s" % dst)
+                try:
+                    if dst.resolve() == origin:
+                        plan.append((name, "ok", origin, dst, False))
+                        continue
+                except OSError:
+                    pass
+                if force or is_managed_symlink(dst, sid, cache_root):
+                    plan.append((name, "relinked", origin, dst, True))
+                    continue
+                raise RuntimeError("Target exists and differs: %s (pass --force to relink)" % dst)
+            raise RuntimeError("Refusing to overwrite non-symlink path: %s" % dst)
+        plan.append((name, "linked", origin, dst, False))
+    return plan
+
+
+def apply_links(plan, target_dir: Path):
+    target_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+    for name, state, origin, dst, unlink_first in plan:
+        if state == "ok":
+            results.append((name, "ok", str(origin)))
+            continue
+        if unlink_first:
+            dst.unlink()
         dst.symlink_to(origin, target_is_directory=True)
-        linked.append((name, "linked", str(origin)))
-    return linked
+        results.append((name, state, str(origin)))
+    return results
 
 
 def main():
@@ -116,6 +199,7 @@ def main():
     parser.add_argument("--source", help="Only process one source id from externals.json")
     parser.add_argument("--local-repo", type=Path, help="Use an existing local checkout offline (requires --source)")
     parser.add_argument("--target", type=Path, help="Override target skills directory (e.g. <project>/.agents/skills)")
+    parser.add_argument("--project-root", type=Path, help="Enforce that --target stays physically inside this project root")
     parser.add_argument("--offline", action="store_true", help="Reuse local cache only; skip sources not cached locally")
     parser.add_argument("--link", action="store_true", help="Symlink selected skills into target skills directory")
     parser.add_argument("--force", action="store_true", help="Relink existing symlinks pointing elsewhere")
@@ -142,18 +226,43 @@ def main():
             print(f"[{sid}] repo={src['repo']} sparse={src.get('sparse_subdir') or '-'} cached={cached or 'no'}")
             for item in src["skills"]:
                 dst = target_dir / item["name"]
-                status = "linked" if dst.is_symlink() and dst.exists() else ("exists" if dst.exists() else "missing")
+                if dst.is_symlink():
+                    if not dst.exists():
+                        status = "broken"
+                    else:
+                        actual = dst.resolve()
+                        if cached and actual == (cached / item["path"]).resolve():
+                            status = "linked"
+                        else:
+                            status = f"linked(other -> {actual})"
+                elif dst.exists():
+                    status = "exists"
+                else:
+                    status = "missing"
                 print(f"  - {item['name']} ({item['path']}) [{status}]")
         return 0
 
+    if args.link:
+        validate_target_dir(target_dir, project_root=args.project_root)
+
+    synced = []
     for src in sources:
         root = sync_source(src, cache_root, local_repo=args.local_repo, offline=args.offline, timeout=args.timeout)
         if root is None:
             print(f"[SKIPPED offline] {src['id']}: not cached locally; run without --offline on a GitHub-reachable host")
             continue
+        synced.append((src, root))
+
+    # Preflight all link operations before mutating target_dir.
+    planned = []
+    if args.link:
+        for src, root in synced:
+            planned.append((src, root, plan_links(src, root, target_dir, cache_root, force=args.force)))
+
+    for idx, (src, root) in enumerate(synced):
         print(f"[SYNCED] {src['id']} -> {root}")
         if args.link:
-            for name, state, origin in link_skills(src, root, target_dir, force=args.force):
+            for name, state, origin in apply_links(planned[idx][2], target_dir):
                 print(f"  [{state}] {name} -> {origin}")
     return 0
 
