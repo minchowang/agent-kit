@@ -1,6 +1,6 @@
 # 技术评审方案写法
 
-编写技术评审方案前同时读 `references/writing-style.md`，模板见 `assets/DESIGN.md`。
+编写技术评审方案时配合社区 `technical-writing` / `unslop` 控制行文与去 AI 味，模板见 `assets/DESIGN.md`。
 
 ## 组织顺序
 

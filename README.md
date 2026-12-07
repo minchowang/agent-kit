@@ -80,7 +80,7 @@ python3 scripts/sync-externals.py --source mattpocock-skills --local-repo /path/
 
 包内自带写法规范、模板与去 AI 味门禁，单装即可运行，后续可按需扩展更多文体：
 
-- `references/`：`weekly-report.md`（日报/周报）、`tech-design.md`（技术评审方案）、`writing-style.md`（中文去 AI 味规范）；
+- `references/`：`weekly-report.md`（日报/周报）、`tech-design.md`（技术评审方案）；
 - `assets/`：`REPORT.md`、`DESIGN.md`、`RCA.md`、`POSTMORTEM.md`；
 - `scripts/doc-check.py` + `scripts/vocab/`：机械检查文档 AI 腔、占位符、编号标签与图样式。
 

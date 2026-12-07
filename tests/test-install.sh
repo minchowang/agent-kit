@@ -222,7 +222,7 @@ for hub in diagram report; do
   fi
   grep -q 'allow_implicit_invocation: true' "$ROOT/skills/$hub/agents/openai.yaml" || fail "$hub 应允许 Codex 隐式调用"
 done
-for item in weekly-report tech-design writing-style; do
+for item in weekly-report tech-design; do
   [ -f "$ROOT/skills/report/references/$item.md" ] || fail "report 缺少 references/$item.md"
 done
 for item in REPORT.md DESIGN.md RCA.md POSTMORTEM.md; do
@@ -328,7 +328,6 @@ fi
 python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/externals.json" --source demo --local-repo "$ext_local" --target "$ext_target" --link >/dev/null || fail "sync-externals --local-repo 挂载失败"
 assert_symlink "$ext_target/hello" "$(cd -P "$ext_local/skills/hello" && pwd)"
 ok "setup-project.sh 与 sync-externals.py 越界/归属保护与离线挂载通过"
-grep -q '改动之后全文同步' "$ROOT/skills/report/references/writing-style.md" || fail "写作规范缺少全文同步"
 last_dir="$BASE/doc-check last"
 mkdir -p "$last_dir/.last"
 cp "$ROOT/tests/fixtures/doc-check/design-ok/DESIGN.md" "$last_dir/.last/DESIGN.md"
@@ -384,7 +383,7 @@ if bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$puml_case" >/dev/null
 fi
 bash "$ROOT/skills/diagram/scripts/check-plantuml.sh" "$ROOT/tests/fixtures/doc-check/design-ok/diagrams/retry.puml" || fail "可发布的 PlantUML 应通过"
 # 陈旧路径与旧命令残留扫描
-if grep -rnE 'dev-design|dev-plan|work-report|templates/WRITING\.md|templates/DIAGRAMS\.md|templates/diagrams|render-diagram\.py|UPSTREAM\.md|platforms/feishu|platforms/lark' \
+if grep -rnE 'dev-design|dev-plan|work-report|templates/WRITING\.md|templates/DIAGRAMS\.md|templates/diagrams|render-diagram\.py|UPSTREAM\.md|platforms/feishu|platforms/lark|writing-style\.md' \
   "$ROOT/AGENTS.md" "$ROOT/CLAUDE.md" "$ROOT/README.md" "$ROOT/extras.md" "$ROOT/shared" "$ROOT/skills"; then
   fail "仓库文档或 skill 内残留已废弃路径或旧命令引用"
 fi

@@ -9,7 +9,7 @@
 - `shared/business-context.md`：业务 skill 与平台工具的通用交接约定。公司内部命令、地址与默认值只写在本机 `~/.agents/agent-kit.local.md`，禁止写入本仓库。
 - `skills/`：仅保留两个 100% 自包含、符合 `agentskills.io` 开放规范与 `.claude-plugin/marketplace.json` 清单的自研 skill：
   - `skills/diagram/`：飞书/Lark 可编辑画板适配、PlantUML 预检与统一色板 SVG/PNG 渲染（`SKILL.md`、`agents/openai.yaml`、`references/`、`scripts/`、`assets/`）。纯本地 Markdown 通用 Mermaid 绘图交由外部 `mermaid-diagram`。
-  - `skills/report/`：工程报告（周报/日报/月报）、技术评审方案（`DESIGN.md`）、排障报告（`RCA.md`）、复盘（`POSTMORTEM.md`）与 `scripts/doc-check.py` 机械门禁。通用技术写作与去 AI 味优先交给外部 `technical-writing` / `unslop`（中英文输出均可），包内 `writing-style.md` 聚焦 `DESIGN.md` 影响链同步与 `doc-check.py` 配套规则。
+  - `skills/report/`：工程报告（周报/日报/月报）、技术评审方案（`DESIGN.md`）、排障报告（`RCA.md`）、复盘（`POSTMORTEM.md`）与 `scripts/doc-check.py` 机械门禁。通用技术写作与去 AI 味交由外部 `technical-writing` / `unslop`（中英文输出均可），不在本仓库重复维护独立写作手册。
 - `externals.json` 与 `scripts/sync-externals.py`：声明并按需同步零耦合社区原生 skill（`mattpocock-skills`、`pstack`、`mermaid-diagram`），不在仓库内引入 git submodule 或复制上游提示词。
 - `scripts/setup-project.sh`：按需把自包含 skill 和外部 skill 软链进大项目（`<project>/.agents/skills/`）或全局（`~/.agents/skills/`）。
 - `scripts/install.sh` / `scripts/uninstall.sh`：管理全局规则（`shared/AGENTS.md`）、内置 skill 软链与卸载清单。
