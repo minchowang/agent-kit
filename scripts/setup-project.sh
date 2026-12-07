@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# 统一安装入口：按需将外部社区 skill（externals.json）与内置 diagram skill 安装进大项目或全局。
+# 统一安装入口：按需将外部社区 skill（externals.json）与内置 diagram/lead skill 安装进大项目或全局。
 #
 # 用法示例：
-#   ./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram
+#   ./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram + lead
 #   ./scripts/setup-project.sh --project /path/to/big-project --only diagram  # 只装飞书画图 skill
+#   ./scripts/setup-project.sh --project /path/to/big-project --only lead     # 只装总控编排 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --only externals # 只装外部社区 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --offline       # 离线复用本机已有缓存
 #   ./scripts/setup-project.sh --global                                       # 装进 ~/.agents/skills（并同步 Claude）
@@ -25,7 +26,7 @@ usage() {
 选项：
   --project <dir>     安装到指定大项目的 <dir>/.agents/skills/
   --global            安装到全局 ~/.agents/skills/（若存在 ~/.agents/bin/sync-skills.py 则自动同步）
-  --only <mode>       仅安装某一部分：diagram | externals
+  --only <mode>       仅安装某一部分：diagram | lead | externals
   --source <id>       仅同步 externals.json 中的指定外部源（如 pstack 或 mattpocock-skills）
   --offline           离线模式：外部 skill 仅复用本机缓存，不访问网络
   --force             若已有指向他处的同名软链，允许改挂
@@ -45,7 +46,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --only)
-      [ $# -ge 2 ] || { echo "错误：--only 需要 diagram|externals" >&2; exit 2; }
+      [ $# -ge 2 ] || { echo "错误：--only 需要 diagram|lead|externals" >&2; exit 2; }
       ONLY="$2"
       shift 2
       ;;
@@ -156,27 +157,32 @@ link_builtin() {
 }
 
 INSTALL_DIAGRAM=1
+INSTALL_LEAD=1
 INSTALL_EXTERNALS=1
 
 case "$ONLY" in
   "") ;;
   diagram)
-    INSTALL_DIAGRAM=1; INSTALL_EXTERNALS=0 ;;
+    INSTALL_DIAGRAM=1; INSTALL_LEAD=0; INSTALL_EXTERNALS=0 ;;
+  lead)
+    INSTALL_DIAGRAM=0; INSTALL_LEAD=1; INSTALL_EXTERNALS=0 ;;
   externals)
-    INSTALL_DIAGRAM=0; INSTALL_EXTERNALS=1 ;;
+    INSTALL_DIAGRAM=0; INSTALL_LEAD=0; INSTALL_EXTERNALS=1 ;;
   *)
-    echo "错误：--only 仅支持 diagram | externals" >&2
+    echo "错误：--only 仅支持 diagram | lead | externals" >&2
     exit 2 ;;
 esac
 
 echo "目标 skills 目录：$TARGET_DIR"
 
-# 先做内置 skill 冲突预检，避免部分写入
+# 先做内置 skill 全量冲突预检，避免部分写入
 [ "$INSTALL_DIAGRAM" -eq 1 ] && preflight_builtin diagram
+[ "$INSTALL_LEAD" -eq 1 ] && preflight_builtin lead
 
-if [ "$INSTALL_DIAGRAM" -eq 1 ]; then
+if [ "$INSTALL_DIAGRAM" -eq 1 ] || [ "$INSTALL_LEAD" -eq 1 ]; then
   echo "[内置自包含 skill]"
-  link_builtin diagram
+  [ "$INSTALL_DIAGRAM" -eq 1 ] && link_builtin diagram
+  [ "$INSTALL_LEAD" -eq 1 ] && link_builtin lead
 fi
 
 if [ "$INSTALL_EXTERNALS" -eq 1 ]; then

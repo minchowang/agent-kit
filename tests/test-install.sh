@@ -203,6 +203,8 @@ for item in $SKILL_NAMES; do
 done
 [ ! -d "$ROOT/skills/plan" ] || fail "不应再保留会盖住 /plan 的 skill"
 grep -q 'diagram' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diagram 说明"
+grep -q 'disable-model-invocation' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少显式 skill 路径回退说明"
+grep -q '\.scratch/' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少本地 .scratch/ 默认拆单约定"
 grep -q '1500' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diff 体量闸门"
 grep -q '一个交付负责人' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少交付负责人"
 grep -q '接口约定' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少接口约定"
@@ -215,11 +217,13 @@ fi
 if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
   fail "共享规则不应使用 IMPORTANT"
 fi
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["plugins"][0]["skills"]==["./skills/diagram"]' "$ROOT/.claude-plugin/marketplace.json" || fail "marketplace.json 校验失败"
-if grep -q 'disable-model-invocation' "$ROOT/skills/diagram/SKILL.md"; then
-  fail "diagram 应保留自动触发"
-fi
-grep -q 'allow_implicit_invocation: true' "$ROOT/skills/diagram/agents/openai.yaml" || fail "diagram 应允许 Codex 隐式调用"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["plugins"][0]["skills"]==["./skills/diagram","./skills/lead"]' "$ROOT/.claude-plugin/marketplace.json" || fail "marketplace.json 校验失败"
+for hub in diagram lead; do
+  if grep -q 'disable-model-invocation' "$ROOT/skills/$hub/SKILL.md"; then
+    fail "$hub 应保留三端可见（无 disable-model-invocation）"
+  fi
+  grep -q 'allow_implicit_invocation: true' "$ROOT/skills/$hub/agents/openai.yaml" || fail "$hub 应允许隐式发现"
+done
 grep -q 'references/lark.md' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 references/lark.md"
 grep -q 'scripts/render.py' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 scripts/render.py"
 python3 -c '
@@ -227,9 +231,9 @@ import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 assert d["version"] == 1
 ids = [s["id"] for s in d["sources"]]
-assert ids == ["mattpocock-skills", "pstack", "anthropics-skills", "mermaid-diagram"], ids
+assert ids == ["mattpocock-skills", "pstack", "anthropics-skills", "mermaid-diagram", "plannotator"], ids
 total = sum(len(s["skills"]) for s in d["sources"])
-assert total == 35, total
+assert total == 38, total
 ' "$ROOT/externals.json" || fail "externals.json 清单结构校验失败"
 python3 "$ROOT/scripts/sync-externals.py" --list >/dev/null || fail "sync-externals.py --list 失败"
 bash -n "$ROOT/scripts/setup-project.sh" || fail "setup-project.sh 语法检查失败"
@@ -237,9 +241,11 @@ proj_setup="$BASE/big project"
 "$ROOT/scripts/setup-project.sh" --project "$proj_setup" --only diagram >/dev/null || fail "setup-project --only diagram 失败"
 root_phys=$(cd -P "$ROOT" && pwd)
 assert_symlink "$proj_setup/.agents/skills/diagram" "$root_phys/skills/diagram"
+[ ! -e "$proj_setup/.agents/skills/lead" ] || fail "--only diagram 不应安装 lead"
 proj_offline="$BASE/big project offline"
 "$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
 assert_symlink "$proj_offline/.agents/skills/diagram" "$root_phys/skills/diagram"
+assert_symlink "$proj_offline/.agents/skills/lead" "$root_phys/skills/lead"
 # 越界软链保护：项目 .agents/skills 指向外部目录时必须拒绝
 proj_escape="$BASE/project escape"
 trap_dir="$BASE/global trap"
@@ -280,7 +286,43 @@ fi
 python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/externals.json" --list | grep -q 'sparse=skills/hello,skills/world' || fail "sync-externals --list 应展示多路径 sparse_subdirs"
 python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/externals.json" --source demo --local-repo "$ext_local" --target "$ext_target" --link >/dev/null || fail "sync-externals --local-repo 挂载失败"
 assert_symlink "$ext_target/hello" "$(cd -P "$ext_local/skills/hello" && pwd)"
-ok "setup-project.sh 与 sync-externals.py 越界/归属保护、多路径 sparse 与离线挂载通过"
+# sync-externals 默认跟进分支最新提交并自动输出变更文件摘要校验
+track_up="$ext_base/up-repo"
+track_cache="$ext_base/track-cache"
+track_target="$ext_base/track-target"
+mkdir -p "$track_up/skills/hello" "$track_cache" "$track_target"
+git -C "$track_up" -c user.email=t@example.com -c user.name=t init -q
+git -C "$track_up" symbolic-ref HEAD refs/heads/main
+printf -- '---\nname: hello\ndescription: v1\n---\n# v1\n' > "$track_up/skills/hello/SKILL.md"
+git -C "$track_up" add -A
+git -C "$track_up" -c user.email=t@example.com -c user.name=t commit -qm "v1"
+cat > "$ext_base/track.json" <<JSON
+{
+  "version": 1,
+  "cache_dir": "$track_cache",
+  "target_skills_dir": "$track_target",
+  "sources": [
+    {
+      "id": "demo-track",
+      "repo": "file://$track_up",
+      "ref": "main",
+      "sparse_subdirs": ["skills/hello"],
+      "skills": [{"name": "hello", "path": "skills/hello"}]
+    }
+  ]
+}
+JSON
+python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/track.json" --link >/dev/null || fail "首次按分支拉取失败"
+grep -q '# v1' "$track_target/hello/SKILL.md" || fail "首次检出的 SKILL.md 内容不是 v1"
+printf -- '---\nname: hello\ndescription: v2\n---\n# v2\n' > "$track_up/skills/hello/SKILL.md"
+git -C "$track_up" add -A
+git -C "$track_up" -c user.email=t@example.com -c user.name=t commit -qm "v2"
+sha_v2=$(git -C "$track_up" rev-parse HEAD)
+up_out=$(python3 "$ROOT/scripts/sync-externals.py" --manifest "$ext_base/track.json" --link)
+[ "$(git -C "$track_cache/demo-track" rev-parse HEAD)" = "$sha_v2" ] || fail "再次同步未跟进到最新 main"
+printf '%s\n' "$up_out" | grep -q '\[UPDATED\] demo-track' || fail "上游更新时未输出 UPDATED 摘要"
+printf '%s\n' "$up_out" | grep -q 'skills/hello/SKILL.md' || fail "上游更新时未列出变更的 SKILL.md"
+ok "setup-project.sh 与 sync-externals.py 越界/归属保护、多路径 sparse、离线挂载与分支跟进变更提示通过"
 for item in mermaid.json style.css skeleton.svg whiteboard.json; do
   [ -f "$ROOT/skills/diagram/assets/$item" ] || fail "缺少统一图样式 $item"
 done
@@ -397,7 +439,9 @@ expect_ok "$home" "$install"
 assert_symlink "$home/.codex/AGENTS.md" "$shared"
 assert_symlink "$home/.claude/agent-kit/AGENTS.md" "$shared"
 assert_symlink "$home/.agents/skills/diagram" "$repo_phys/skills/diagram"
+assert_symlink "$home/.agents/skills/lead" "$repo_phys/skills/lead"
 assert_symlink "$home/.claude/skills/diagram" "$repo_phys/skills/diagram"
+assert_symlink "$home/.claude/skills/lead" "$repo_phys/skills/lead"
 [ ! -e "$home/.agents/skills/plan" ] && [ ! -L "$home/.agents/skills/plan" ] || fail "首次安装不应留下 plan"
 [ ! -e "$home/.cursor" ] || fail "默认不应创建 Cursor skills 目录"
 [ ! -e "$home/.claude/settings.json" ] || fail "默认不应写入 Claude settings"
@@ -449,6 +493,7 @@ expect_code 2 "$conflict" "$install"
 fingerprint "$conflict" "$BASE/conflict-after"
 assert_same_file "$BASE/conflict-before" "$BASE/conflict-after"
 [ ! -L "$conflict/.agents/skills/diagram" ] || fail "有冲突时不应改写原有 skill 目录"
+[ ! -e "$conflict/.agents/skills/lead" ] || fail "有冲突时不应先装上其他 skill"
 [ ! -e "$conflict/.agent-kit" ] || fail "有冲突时不应写清单"
 ok "已有规则和同名 skill 时整次安装都不修改"
 

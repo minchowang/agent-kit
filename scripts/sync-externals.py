@@ -2,7 +2,9 @@
 """Sync curated external native coding skills defined in externals.json.
 
 Keeps agent-kit free of git submodules and avoids cloning giant monorepos in full
-by using sparse-checkout when sparse_subdir is declared.
+by using sparse-checkout when sparse_subdir / sparse_subdirs is declared.
+Online runs pull the latest commit on each source's tracking ref and report changed
+skill files whenever upstream advances.
 
 Examples:
   python3 scripts/sync-externals.py --list
@@ -14,8 +16,10 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,6 +100,19 @@ def git_supports_fast_partial_clone() -> bool:
     return (int(m.group(1)), int(m.group(2))) >= (2, 22)
 
 
+def get_head_sha(dest: Path, timeout: int = 10):
+    if dest is None or not (dest / ".git").is_dir():
+        return None
+    res = subprocess.run(
+        ["git", "-C", str(dest), "rev-parse", "--verify", "HEAD^{commit}"],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    sha = res.stdout.strip()
+    return sha if (res.returncode == 0 and len(sha) == 40) else None
+
+
 def get_sparse_paths(src):
     if src.get("sparse_subdirs"):
         return [str(p).strip("/") for p in src["sparse_subdirs"] if str(p).strip("/")]
@@ -126,6 +143,37 @@ def validate_existing_cache(dest: Path, expected_repo: str, timeout: int):
         )
 
 
+def fetch_into_repo(dest: Path, ref: str, sparse_paths, timeout: int, blobless: bool = False):
+    if sparse_paths:
+        apply_sparse_checkout(dest, sparse_paths, timeout)
+    use_blobless = bool(sparse_paths and (blobless or git_supports_fast_partial_clone()))
+    if use_blobless:
+        run(["git", "-C", str(dest), "config", "core.repositoryformatversion", "1"], timeout=timeout)
+        run(["git", "-C", str(dest), "config", "extensions.partialClone", "origin"], timeout=timeout)
+        run(["git", "-C", str(dest), "config", "remote.origin.promisor", "true"], timeout=timeout)
+        run(["git", "-C", str(dest), "config", "remote.origin.partialclonefilter", "blob:none"], timeout=timeout)
+    fetch_cmd = ["git", "-C", str(dest), "fetch", "--depth", "1"]
+    if use_blobless:
+        fetch_cmd.append("--filter=blob:none")
+    fetch_cmd.extend(["origin", ref])
+    run(fetch_cmd, timeout=timeout)
+    run(["git", "-C", str(dest), "checkout", "-f", "FETCH_HEAD"], timeout=timeout)
+
+
+def collect_skill_diff(dest: Path, old_sha: str, new_sha: str, src, timeout: int):
+    if not old_sha or not new_sha or old_sha == new_sha:
+        return []
+    paths = [item["path"] for item in src.get("skills", []) if item.get("path") and item["path"] != "."]
+    cmd = ["git", "-C", str(dest), "diff", "--name-status", old_sha, new_sha]
+    if paths:
+        cmd.append("--")
+        cmd.extend(paths)
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if res.returncode != 0:
+        return []
+    return [line.strip() for line in res.stdout.splitlines() if line.strip()]
+
+
 def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = False, timeout: int = 120):
     sid = src["id"]
     dest = cache_root / sid
@@ -133,34 +181,37 @@ def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = 
         local_path = local_repo.expanduser().resolve(strict=True)
         if not local_path.is_dir():
             raise RuntimeError("Invalid --local-repo: %s" % local_path)
-        return local_path
+        return local_path, None, None, []
 
     if offline:
-        return find_local_cache(sid, cache_root)
+        cached = find_local_cache(sid, cache_root)
+        return cached, None, get_head_sha(cached, timeout) if cached else None, []
 
     repo = src["repo"]
     ref = src.get("ref", "main")
     sparse_paths = get_sparse_paths(src)
+    blobless = bool(src.get("blobless"))
     cache_root.mkdir(parents=True, exist_ok=True)
 
     if os.path.lexists(dest):
         validate_existing_cache(dest, repo, timeout)
-        if sparse_paths:
-            apply_sparse_checkout(dest, sparse_paths, timeout)
-        run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", ref], timeout=timeout)
-        run(["git", "-C", str(dest), "checkout", "-f", "FETCH_HEAD"], timeout=timeout)
+        old_sha = get_head_sha(dest, timeout)
+        fetch_into_repo(dest, ref, sparse_paths, timeout, blobless=blobless)
     else:
-        cmd = ["git", "clone", "--depth", "1", "--branch", ref]
-        if sparse_paths:
-            if git_supports_fast_partial_clone():
-                cmd.append("--filter=blob:none")
-            cmd.append("--no-checkout")
-        cmd.extend([repo, str(dest)])
-        run(cmd, timeout=timeout)
-        if sparse_paths:
-            apply_sparse_checkout(dest, sparse_paths, timeout)
-            run(["git", "-C", str(dest), "checkout", "-f", "HEAD"], timeout=timeout)
-    return dest.resolve()
+        old_sha = None
+        tmp_dir = Path(tempfile.mkdtemp(prefix=f".{sid}-tmp-", dir=str(cache_root)))
+        try:
+            run(["git", "-C", str(tmp_dir), "init", "-q"], timeout=timeout)
+            run(["git", "-C", str(tmp_dir), "remote", "add", "origin", repo], timeout=timeout)
+            fetch_into_repo(tmp_dir, ref, sparse_paths, timeout, blobless=blobless)
+            os.rename(str(tmp_dir), str(dest))
+        except Exception:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            raise
+
+    new_sha = get_head_sha(dest, timeout)
+    changed = collect_skill_diff(dest, old_sha, new_sha, src, timeout)
+    return dest.resolve(), old_sha, new_sha, changed
 
 
 def validate_target_dir(target_dir: Path, project_root: Path = None):
@@ -255,7 +306,13 @@ def main():
             sid = src["id"]
             cached = find_local_cache(sid, cache_root)
             sparse_label = ",".join(get_sparse_paths(src)) or "-"
-            print(f"[{sid}] repo={src['repo']} sparse={sparse_label} cached={cached or 'no'}")
+            ref_label = src.get("ref", "main")
+            head_sha = get_head_sha(cached, args.timeout) if cached else None
+            head_label = head_sha[:12] if head_sha else "-"
+            print(
+                f"[{sid}] repo={src['repo']} ref={ref_label} head={head_label} "
+                f"sparse={sparse_label} cached={cached or 'no'}"
+            )
             for item in src["skills"]:
                 dst = target_dir / item["name"]
                 if dst.is_symlink():
@@ -279,20 +336,32 @@ def main():
 
     synced = []
     for src in sources:
-        root = sync_source(src, cache_root, local_repo=args.local_repo, offline=args.offline, timeout=args.timeout)
+        root, old_sha, new_sha, changed = sync_source(
+            src,
+            cache_root,
+            local_repo=args.local_repo,
+            offline=args.offline,
+            timeout=args.timeout,
+        )
         if root is None:
             print(f"[SKIPPED offline] {src['id']}: not cached locally; run without --offline on a GitHub-reachable host")
             continue
-        synced.append((src, root))
+        synced.append((src, root, old_sha, new_sha, changed))
 
     # Preflight all link operations before mutating target_dir.
     planned = []
     if args.link:
-        for src, root in synced:
+        for src, root, _, _, _ in synced:
             planned.append((src, root, plan_links(src, root, target_dir, cache_root, force=args.force)))
 
-    for idx, (src, root) in enumerate(synced):
-        print(f"[SYNCED] {src['id']} -> {root}")
+    for idx, (src, root, old_sha, new_sha, changed) in enumerate(synced):
+        if old_sha and new_sha and old_sha != new_sha:
+            print(f"[UPDATED] {src['id']}: {old_sha[:12]} -> {new_sha[:12]} ({root})")
+            for entry in changed:
+                print(f"  [diff] {entry}")
+        else:
+            rev_note = f" @ {new_sha[:12]}" if new_sha else ""
+            print(f"[SYNCED] {src['id']}{rev_note} -> {root}")
         if args.link:
             for name, state, origin in apply_links(planned[idx][2], target_dir):
                 print(f"  [{state}] {name} -> {origin}")

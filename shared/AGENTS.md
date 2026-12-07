@@ -36,13 +36,15 @@
 
 ## 何时才用 skill
 
-需要发布飞书/Lark 可编辑画板、做 PlantUML 预检或按统一色板渲染 SVG/PNG 时，用 `diagram`；纯本地 Markdown 通用 Mermaid 绘图交给外部 `mermaid-diagram`。
+需要发布飞书/Lark 可编辑画板、做 PlantUML 预检或按统一色板渲染 SVG/PNG 时，用 `diagram`；纯本地 Markdown 通用 Mermaid 绘图交给外部 `mermaid-diagram`。需要让当前会话担任总控台（Coordinator）编排多模块/多仓大需求时，以 `lead`（或 `/lead`、`$lead`）启动 `lead` skill。
 
-完整研发工作流与通用写作（需求拷问、老代码深读、问题重构、规格拆单、TDD 实现、Bug 排障、架构深化、代码瘦身、双轴评审、技术写作与去 AI 味、汇报与方案共创、复盘与跨会话交接）直接交给按 `externals.json` 原生安装的社区 Skill（`mattpocock/skills`、`pstack`、`anthropics/skills`、`mermaid-diagram`），本仓库不重复维护；英文 skill 同样可用于指导中文产出，输出中文时遵循下方「中文表达」规范。多 Agent 对抗评审与并行验证交由当前宿主编排原语负责。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
+完整研发工作流、批注评审与通用写作（需求拷问、老代码深读、问题重构、规格拆单、TDD 实现、Bug 排障、架构深化、代码瘦身、双轴评审、交互式方案与代码批注、技术写作与去 AI 味、汇报与方案共创、复盘与跨会话交接）直接交给按 `externals.json` 原生安装的社区 Skill（`mattpocock/skills`、`pstack`、`anthropics/skills`、`mermaid-diagram`、`plannotator`），本仓库不重复维护；英文 skill 同样可用于指导中文产出，输出中文时遵循下方「中文表达」规范。多 Agent 对抗评审与并行验证交由当前宿主编排原语负责。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
+
+需要用户评审、逐行批注或多轮迭代的方案、接口契约与任务清单默认写成 Markdown（如落盘到工作区 `.scratch/<feature>/spec.md`，需要交互式划词审批时配合 `plannotator`），不把待批注方案渲染成只读内联 HTML；内联 HTML 仅用于纯数据图表、看板或一次性视觉原型。
 
 对外发送消息、建/改协作文档或发邮件前必须先给用户看完整草稿并获确认，不替用户答应需求或排期；只读查大表前先确认口径与规模并加分区过滤和 `limit`。
 
-Codex 用 `$<skill>`，Claude Code 和 Cursor 用同名的 `/` 命令。Antigravity 直接从 `~/.agents/skills` 读取同名 Skill。
+Codex 用 `$<skill>`，Claude Code 和 Cursor 用同名的 `/` 命令。目标 skill 因 `disable-model-invocation: true` 未出现在可用列表、宿主无 `Skill` 工具，或正文要求 `Call the Skill tool with "<name>"` 时，直接读取 `<project>/.agents/skills/<name>/SKILL.md` 或 `~/.agents/skills/<name>/SKILL.md` 执行。未配置 `docs/agents/` 的仓库在运行 `wayfinder` / `to-spec` / `to-tickets` / `implement` 时，默认沿用 `setup-matt-pocock-skills/issue-tracker-local.md` 的 `.scratch/` 本地文件约定（首次写入前将 `.scratch/` 加入 `.git/info/exclude`）。
 
 ## 中文表达
 

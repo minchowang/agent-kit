@@ -70,6 +70,22 @@
       "skills": [
         { "name": "mermaid-diagram", "path": "." }
       ]
+    },
+    {
+      "id": "plannotator",
+      "repo": "https://github.com/backnotprop/plannotator.git",
+      "ref": "main",
+      "blobless": true,
+      "sparse_subdirs": [
+        "apps/skills/core/plannotator",
+        "apps/skills/core/plannotator-annotate",
+        "apps/skills/core/plannotator-review"
+      ],
+      "skills": [
+        { "name": "plannotator", "path": "apps/skills/core/plannotator" },
+        { "name": "plannotator-annotate", "path": "apps/skills/core/plannotator-annotate" },
+        { "name": "plannotator-review", "path": "apps/skills/core/plannotator-review" }
+      ]
     }
   ]
 }

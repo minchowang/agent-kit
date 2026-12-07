@@ -5,16 +5,17 @@
     "url": "https://github.com/minchowang/agent-kit"
   },
   "metadata": {
-    "description": "Minimalist, open 4-layer Agent Kit: self-contained Lark/Feishu diagramming skill plus curated full-lifecycle external community skills.",
+    "description": "Minimalist, open 4-layer Agent Kit: self-contained diagram & lead coordinator skills plus curated full-lifecycle external community skills.",
     "version": "2.0.0"
   },
   "plugins": [
     {
       "name": "agent-kit",
       "source": "./",
-      "description": "Self-contained technical diagramming skill (Lark/Feishu editable whiteboard + unified palette SVG/PNG).",
+      "description": "Self-contained Lark/Feishu diagramming and multi-agent command-center coordinator (lead) skills.",
       "skills": [
-        "./skills/diagram"
+        "./skills/diagram",
+        "./skills/lead"
       ]
     }
   ]
