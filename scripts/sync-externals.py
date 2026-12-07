@@ -13,6 +13,7 @@ Examples:
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +40,12 @@ def normalize_repo_url(url: str) -> str:
     value = url.strip().rstrip("/")
     if value.endswith(".git"):
         value = value[:-4]
+    m = re.match(r"^(?:https?|ssh)://(?:[^@/]+@)?([^/]+)/(.*)$", value)
+    if m:
+        return (m.group(1).lower() + "/" + m.group(2)).rstrip("/")
+    m = re.match(r"^(?:[^@/]+@)?([^:/]+):(.*)$", value)
+    if m:
+        return (m.group(1).lower() + "/" + m.group(2)).rstrip("/")
     return value
 
 
@@ -75,6 +82,18 @@ def is_managed_symlink(dst: Path, sid: str, cache_root: Path) -> bool:
         if base.exists() and is_within(resolved, base):
             return True
     return False
+
+
+def git_supports_fast_partial_clone() -> bool:
+    """Git < 2.22 fetches promisor blobs one SSH round-trip per file; require >= 2.22 for --filter=blob:none."""
+    try:
+        out = run(["git", "--version"], timeout=10)
+    except Exception:
+        return False
+    m = re.search(r"(\d+)\.(\d+)", out)
+    if not m:
+        return False
+    return (int(m.group(1)), int(m.group(2))) >= (2, 22)
 
 
 def get_sparse_paths(src):
@@ -133,7 +152,9 @@ def sync_source(src, cache_root: Path, local_repo: Path = None, offline: bool = 
     else:
         cmd = ["git", "clone", "--depth", "1", "--branch", ref]
         if sparse_paths:
-            cmd.extend(["--filter=blob:none", "--no-checkout"])
+            if git_supports_fast_partial_clone():
+                cmd.append("--filter=blob:none")
+            cmd.append("--no-checkout")
         cmd.extend([repo, str(dest)])
         run(cmd, timeout=timeout)
         if sparse_paths:
