@@ -1,0 +1,19 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck --severity=error scripts/*.sh templates/hooks/stop-verify.sh templates/hooks/stop-release.sh templates/hooks/claude/format-after-edit.sh skills/diagram/scripts/check-plantuml.sh
+          shellcheck --severity=warning scripts/local-desktop.sh templates/hooks/stop-release.sh tests/test-stop-release.sh tests/test-local-desktop.sh tests/test-contract-check.sh
+      - name: tests
+        run: ./tests/test-install.sh

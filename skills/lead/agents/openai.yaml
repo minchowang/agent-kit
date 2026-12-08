@@ -1,6 +1,6 @@
 interface:
   display_name: "总控编排"
-  short_description: "将当前会话锁定为总控台（Coordinator），按 Markdown 契约与隔离工作区编排子 Agent 并行交付大需求"
+  short_description: "将当前会话锁定为总控台（Coordinator），按 Markdown 契约、单闸门评审与隔离工作区编排子 Agent 并行交付跨仓库需求"
   default_prompt: "使用 $lead 作为总控台编排以下大需求，先对齐契约并拆解任务："
 
 policy:

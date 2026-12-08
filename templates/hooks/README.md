@@ -14,6 +14,21 @@
 
 这不是安全闸门。Codex 的文档写明：`PreToolUse` 出错、超时或返回坏掉的响应时，工具调用仍可能继续。Cursor 的权限类 hook 在崩溃、超时或非 2 退出码时默认放行，除非那一条设了 `failClosed`。Claude Code 的 Stop hook 连续拦住大约 8 次且中间没有工具调用时，也会放行；可用 `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` 调整。
 
+## 收尾检查（可选）
+
+`stop-release.sh` 只检查本会话自己记下的 PID 和端口。记录文件用 `AGENT_KIT_RELEASE_FILE`，否则用仓库里的 `.agent-kit/release-session`。没有这个文件就退出 0。每行一条：`pid <数字>` 或 `port <数字>`。进程还在，或 `127.0.0.1` 上的端口还在监听，就退出 2。输入里 `stop_hook_active` 为 true 时退出 0。检查超过 `AGENT_KIT_RELEASE_TIMEOUT` 秒（默认 15）也退出 0，避免拖住结束。
+
+`--hooks-into` 会把脚本复制到三个宿主的 hooks 目录，并复制 `release.fragment.json`。示例 `settings.json` / `hooks.json` 默认不调用它。要启用时再把片段合并进去。Claude Code 的命令 hook 用退出码 2 拦住结束。Cursor 是否把这个退出码当成拦截，沿用上文对 Cursor hook 的说明，这里没有单独再核实。
+
+记录文件示例：
+
+```text
+pid 12345
+port 3000
+```
+
+只有本会话跑过 `cua-driver serve`，才在结束时运行 `cua-driver stop`。这个脚本不替你执行停止命令。
+
 ## Claude Code
 
 `claude/settings.example.json` 含有 Stop hook，以及拒绝读取 `.env`、`.env.*` 和 `secrets/**` 的 deny 规则。官方写法是 `Read(./.env)` 和 `Read(./secrets/**)`。deny 挡的是 Claude 的读文件工具，以及它能认出的一部分 shell 读文件方式。它挡不住自己打开文件的 Python 或 Node 脚本。

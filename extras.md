@@ -1,6 +1,6 @@
 # 外部 skill
 
-这里只记录推荐，不代为安装。本仓库没有会执行这些安装命令的脚本。外部 skill 只提供做法，不改变这次的范围、验收和完成定义，也不要和 agent-kit 里同一职责的 skill 各做一遍。没有看到的自动触发，不要写成已经生效。
+这里只记录推荐，不代为安装。本仓库没有会执行这些安装命令的脚本。`setup-project.sh --with-egm` 和 `--with-local-desktop` 也只打印下一步，不执行。外部 skill 只提供做法，不改变这次的范围、验收和完成定义，也不要和 agent-kit 里同一职责的 skill 各做一遍。没有看到的自动触发，不要写成已经生效。
 
 引入之前先自己读它的 `SKILL.md` 和脚本，看有没有 hook、联网和遥测。固定到某一个版本或提交，不要总跟默认分支。同时启用的 skill 不要多到把上下文占满。
 
@@ -8,6 +8,30 @@
 
 - Claude Code：`/code-review`、`/verify`、worktree（`/batch` 和 `WorktreeCreate` 会用到隔离工作区）。`/plan` 是计划模式，`/goal` 用来按条件继续做。
 - Codex：`/review`、`/plan`、`/goal`。
+
+## elephant-goldfish-model
+
+<https://github.com/google/elephant-goldfish-model>，Apache-2.0。
+
+Goldfish 审查要新鲜上下文，并且 skill 会读插件根目录的 `agents/` 和 `resources/`。不要把 `skills/` 单独拷进 `externals.json`。本仓库用 `plugins.json` 记下核对过的提交。`setup-project.sh --with-egm` 只打印下面两组命令，不执行。
+
+默认在 Codex 里审：
+
+```bash
+codex plugin marketplace add google/elephant-goldfish-model
+codex plugin add egm@egm
+```
+
+2026-12-08 用 Codex CLI 0.174.0，在临时 HOME 里执行 `codex plugin marketplace add google/elephant-goldfish-model --ref 41d5696aee3212f5e6ca7e4360a9d09e8d2333b5`，再执行 `codex plugin add egm@egm`。装入的插件根目录同时有 `skills/`、`agents/` 和 `resources/`。要对齐这一版，给第一条加上 `--ref 41d5696aee3212f5e6ca7e4360a9d09e8d2333b5`。Gemini CLI 不在 EGM 支持的宿主里。Antigravity 在中国大陆不可用。
+
+Claude Code 不作为默认。上游要求 2.1.271 或更高，才把 `omitClaudeMd` 当成已核实的隔离：
+
+```bash
+claude plugin marketplace add google/elephant-goldfish-model
+claude plugin install egm@egm
+```
+
+Codex 的 `fork_turns: none` 只隔离父会话回合。上游 [issue 237](https://github.com/google/elephant-goldfish-model/issues/237) 记录过子会话仍会看到项目和用户的 `AGENTS.md`。装上插件不等于这条隔离已经在本机核实。
 
 ## superpowers
 

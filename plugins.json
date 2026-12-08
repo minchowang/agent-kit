@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "egm",
+      "name": "Elephant-Goldfish Model",
+      "repo": "https://github.com/google/elephant-goldfish-model",
+      "license": "Apache-2.0",
+      "marketplace": "google/elephant-goldfish-model",
+      "plugin": "egm@egm",
+      "install": "whole-plugin",
+      "verified_commit": "41d5696aee3212f5e6ca7e4360a9d09e8d2333b5",
+      "verified_on": "2026-12-08",
+      "verified_with": "Codex CLI 0.174.0",
+      "note": "Install the whole plugin. Skills read agents/ and resources/ from the plugin root, so they must not be copied alone and must not be synced as externals.json skill links.",
+      "hosts": {
+        "default": "codex",
+        "codex": {
+          "commands": [
+            "codex plugin marketplace add google/elephant-goldfish-model",
+            "codex plugin add egm@egm"
+          ]
+        },
+        "claude_code": {
+          "default": false,
+          "min_version": "2.1.271",
+          "commands": [
+            "claude plugin marketplace add google/elephant-goldfish-model",
+            "claude plugin install egm@egm"
+          ]
+        }
+      }
+    }
+  ]
+}

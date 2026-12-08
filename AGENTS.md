@@ -9,11 +9,13 @@
 - `shared/business-context.md`：业务 skill 与平台工具的通用交接约定。公司内部命令、地址与默认值只写在本机 `~/.agents/agent-kit.local.md`，禁止写入本仓库。
 - `skills/`：遵循社区优先原则，仅保留社区缺失的 2 个 100% 自包含 skill（符合 `agentskills.io` 规范与 `.claude-plugin/marketplace.json` 清单）：
   - `skills/diagram/`：飞书/Lark 可编辑画板适配、PlantUML 预检与统一色板 SVG/PNG 渲染（`SKILL.md`、`agents/openai.yaml`、`references/`、`scripts/`、`assets/`）。纯本地 Markdown 通用 Mermaid 绘图交由外部 `mermaid-diagram`。
-  - `skills/lead/`：宿主无关的大需求总控台（Coordinator）编排入口（支持 `lead` / `/lead` / `$lead` 三端直调），串联需求对齐、`.scratch/` Markdown 契约、可选 `plannotator` 批注闸门与隔离工作区并发派工。
+  - `skills/lead/`：宿主无关的大需求总控台（Coordinator）编排入口（支持 `lead` / `/lead` / `$lead` 三端直调），串联需求对齐、`.scratch/` 下的 `spec.md` 与跨仓库 `contract.md`、一份文档一道评审闸门，以及隔离工作区并发派工。
 - `externals.json` 与 `scripts/sync-externals.py`：声明并按需稀疏同步 5 个一线社区源（`mattpocock-skills` 完整工程基座、`pstack` 硬核原子件、`anthropics-skills` 官方汇报与方案共创、`mermaid-diagram` 本地绘图、`plannotator` 交互式划词批注与代码评审），不在仓库内引入 git submodule 或复制上游提示词。
-- `scripts/setup-project.sh`：按需把内置 `diagram` / `lead` 与外部社区 skill 软链进大项目（`<project>/.agents/skills/`）或全局（`~/.agents/skills/`）。
+- `plugins.json`：记录 EGM 整插件核对过的提交。EGM 的 skill 会读插件根目录的 `agents/` 和 `resources/`，不放进 `externals.json`，也不单独拷贝 `skills/`。
+- `scripts/setup-project.sh`：按需把内置 `diagram` / `lead` 与外部社区 skill 软链进大项目（`<project>/.agents/skills/`）或全局（`~/.agents/skills/`）。`--with-egm` 只打印安装命令。`--with-local-desktop` 在 macOS 上检查本机工具并追加标记块，其他系统跳过。
+- `scripts/local-desktop.sh`：桌面检查的实现。不执行 `npx`、`curl` 或官方安装脚本。
 - `scripts/install.sh` / `scripts/uninstall.sh`：管理全局规则（`shared/AGENTS.md`）、内置 skill 软链与卸载清单。
-- `templates/hooks/`：hook 示例，默认不安装，仅在 `--hooks-into` 或手动复制时进入项目。
+- `templates/hooks/`：hook 示例，默认不安装，仅在 `--hooks-into` 或手动复制时进入项目。`stop-release.sh` 只检查本会话记录的 PID 和端口；示例 settings 默认不接入它。
 
 ## 修改规则与 skill 时的要求
 

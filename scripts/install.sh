@@ -506,6 +506,9 @@ preflight_hooks() {
   plan_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.claude/hooks/stop-verify.sh"
   plan_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.codex/hooks/stop-verify.sh"
   plan_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.cursor/hooks/stop-verify.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/stop-release.sh" "$HOOKS_INTO/.claude/hooks/stop-release.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/stop-release.sh" "$HOOKS_INTO/.codex/hooks/stop-release.sh"
+  plan_hook_file "$REPO_ROOT/templates/hooks/stop-release.sh" "$HOOKS_INTO/.cursor/hooks/stop-release.sh"
   plan_hook_file "$REPO_ROOT/templates/hooks/claude/format-after-edit.sh" "$HOOKS_INTO/.claude/hooks/format-after-edit.sh"
   plan_hook_file "$REPO_ROOT/templates/hooks/claude/format.fragment.json" "$HOOKS_INTO/.claude/hooks/format.fragment.json"
   plan_hook_file "$REPO_ROOT/templates/hooks/claude/settings.example.json" "$HOOKS_INTO/.claude/settings.json"
@@ -513,6 +516,7 @@ preflight_hooks() {
   plan_hook_file "$REPO_ROOT/templates/hooks/codex/rules/default.rules" "$HOOKS_INTO/.codex/rules/default.rules"
   plan_hook_file "$REPO_ROOT/templates/hooks/cursor/hooks.example.json" "$HOOKS_INTO/.cursor/hooks.json"
   plan_hook_file "$REPO_ROOT/templates/hooks/verify-command.example" "$HOOKS_INTO/.agent-kit/verify-command.example"
+  plan_hook_file "$REPO_ROOT/templates/hooks/release.fragment.json" "$HOOKS_INTO/.agent-kit/release.fragment.json"
 }
 
 copy_hook_file() {
@@ -545,6 +549,9 @@ apply_hooks() {
   copy_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.claude/hooks/stop-verify.sh" exec
   copy_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.codex/hooks/stop-verify.sh" exec
   copy_hook_file "$REPO_ROOT/templates/hooks/stop-verify.sh" "$HOOKS_INTO/.cursor/hooks/stop-verify.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/stop-release.sh" "$HOOKS_INTO/.claude/hooks/stop-release.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/stop-release.sh" "$HOOKS_INTO/.codex/hooks/stop-release.sh" exec
+  copy_hook_file "$REPO_ROOT/templates/hooks/stop-release.sh" "$HOOKS_INTO/.cursor/hooks/stop-release.sh" exec
   copy_hook_file "$REPO_ROOT/templates/hooks/claude/format-after-edit.sh" "$HOOKS_INTO/.claude/hooks/format-after-edit.sh" exec
   copy_hook_file "$REPO_ROOT/templates/hooks/claude/format.fragment.json" "$HOOKS_INTO/.claude/hooks/format.fragment.json" file
   copy_hook_file "$REPO_ROOT/templates/hooks/claude/settings.example.json" "$HOOKS_INTO/.claude/settings.json" file
@@ -552,6 +559,7 @@ apply_hooks() {
   copy_hook_file "$REPO_ROOT/templates/hooks/codex/rules/default.rules" "$HOOKS_INTO/.codex/rules/default.rules" file
   copy_hook_file "$REPO_ROOT/templates/hooks/cursor/hooks.example.json" "$HOOKS_INTO/.cursor/hooks.json" file
   copy_hook_file "$REPO_ROOT/templates/hooks/verify-command.example" "$HOOKS_INTO/.agent-kit/verify-command.example" file
+  copy_hook_file "$REPO_ROOT/templates/hooks/release.fragment.json" "$HOOKS_INTO/.agent-kit/release.fragment.json" file
 }
 
 validate_skill() {

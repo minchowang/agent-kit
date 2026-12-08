@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # 被 install.sh 和 uninstall.sh source。不要直接执行。
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   printf '%s\n' "请运行 scripts/install.sh 或 scripts/uninstall.sh" >&2

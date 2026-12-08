@@ -8,6 +8,8 @@
 #   ./scripts/setup-project.sh --project /path/to/big-project --only externals # 只装外部社区 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --offline       # 离线复用本机已有缓存
 #   ./scripts/setup-project.sh --global                                       # 装进 ~/.agents/skills（并同步 Claude）
+#   ./scripts/setup-project.sh --global --with-egm                            # 额外只打印 EGM 安装命令，不执行
+#   ./scripts/setup-project.sh --global --with-local-desktop                  # macOS 上检查桌面工具；其他系统跳过
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -18,6 +20,8 @@ ONLY=""
 OFFLINE=0
 FORCE=0
 SOURCE_FILTER=""
+WITH_EGM=0
+WITH_DESKTOP=0
 
 usage() {
   cat <<'EOF'
@@ -30,6 +34,9 @@ usage() {
   --source <id>       仅同步 externals.json 中的指定外部源（如 pstack 或 mattpocock-skills）
   --offline           离线模式：外部 skill 仅复用本机缓存，不访问网络
   --force             若已有指向他处的同名软链，允许改挂
+  --with-egm          只打印 EGM 完整插件的安装命令，不执行、不联网
+  --with-local-desktop
+                      macOS 上检查 ego-browser 与 cua-driver 并追加桌面规则；其他系统跳过并退出 0
   -h, --help          显示帮助
 EOF
 }
@@ -61,6 +68,14 @@ while [ $# -gt 0 ]; do
       ;;
     --force)
       FORCE=1
+      shift
+      ;;
+    --with-egm)
+      WITH_EGM=1
+      shift
+      ;;
+    --with-local-desktop)
+      WITH_DESKTOP=1
       shift
       ;;
     -h|--help)
@@ -198,4 +213,42 @@ fi
 if [ "$GLOBAL" -eq 1 ] && [ -f "$HOME/.agents/bin/sync-skills.py" ]; then
   echo "[同步客户端软链]"
   python3 "$HOME/.agents/bin/sync-skills.py" --apply
+fi
+
+print_egm() {
+  python3 - "$ROOT/plugins.json" <<'PY'
+import json
+import sys
+
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+egm = next(item for item in data["plugins"] if item["id"] == "egm")
+print("EGM 以完整插件安装（skills 要读插件里的 agents/ 和 resources/）。Goldfish 审查默认在 Codex。下面的命令只打印，不执行。")
+for cmd in egm["hosts"]["codex"]["commands"]:
+    print(cmd)
+print(
+    "已核对提交 %s（%s，%s）。要对齐这一版，把第一条换成："
+    % (egm["verified_commit"], egm["verified_on"], egm["verified_with"])
+)
+print("codex plugin marketplace add %s --ref %s" % (egm["marketplace"], egm["verified_commit"]))
+print("codex plugin add %s" % egm["plugin"])
+claude = egm["hosts"]["claude_code"]
+print("Claude Code 不作为默认，需要 >= %s。" % claude["min_version"])
+for cmd in claude["commands"]:
+    print(cmd)
+PY
+}
+
+if [ "$WITH_EGM" -eq 1 ]; then
+  echo "[EGM]"
+  print_egm
+fi
+
+if [ "$WITH_DESKTOP" -eq 1 ]; then
+  echo "[本地桌面]"
+  if [ "$GLOBAL" -eq 1 ]; then
+    desktop_into="$HOME/.agents/agent-kit.local.md"
+  else
+    desktop_into="$PROJECT_PHYS/.agents/local-desktop.md"
+  fi
+  bash "$ROOT/scripts/local-desktop.sh" --into "$desktop_into"
 fi

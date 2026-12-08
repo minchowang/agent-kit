@@ -120,6 +120,9 @@ snapshot_real "$SNAP1"
 bash -n "$ROOT/scripts/lib.sh"
 bash -n "$ROOT/scripts/install.sh"
 bash -n "$ROOT/scripts/uninstall.sh"
+bash -n "$ROOT/scripts/local-desktop.sh"
+bash -n "$ROOT/scripts/setup-project.sh"
+bash -n "$ROOT/templates/hooks/stop-release.sh"
 ok "bash -n"
 
 if grep -n -E 'ln[[:space:]]+-[A-Za-z]*f' "$ROOT/scripts/"*.sh; then
@@ -205,6 +208,20 @@ done
 grep -q 'diagram' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diagram 说明"
 grep -q 'disable-model-invocation' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少显式 skill 路径回退说明"
 grep -q '\.scratch/' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少本地 .scratch/ 默认拆单约定"
+grep -q 'contract.md' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少跨仓库 contract.md"
+grep -q 'egm-review' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少单闸门评审"
+grep -q 'cua-driver stop' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少收尾"
+if grep -q 'agent-kit:local-desktop' "$ROOT/shared/AGENTS.md"; then
+  fail "桌面规则不应写进默认共享规则"
+fi
+grep -q '最多两轮' "$ROOT/skills/lead/SKILL.md" || fail "lead 没有写明 egm-review 最多两轮"
+grep -q '/interrogate' "$ROOT/skills/lead/SKILL.md" || fail "lead 没有写明不要对同一契约再跑 /interrogate"
+grep -q 'egm-review-loop' "$ROOT/skills/lead/SKILL.md" || fail "lead 没有写明 egm-review-loop 不单独开一轮"
+grep -q 'references/contract.md' "$ROOT/skills/lead/SKILL.md" || fail "lead 没有指向契约模板"
+grep -q 'swarm' "$ROOT/skills/lead/SKILL.md" || fail "lead 没有写明循环稳定前不加 swarm"
+grep -q -- '--with-egm' "$ROOT/README.md" || fail "README 没有 --with-egm"
+grep -q -- '--with-local-desktop' "$ROOT/README.md" || fail "README 没有 --with-local-desktop"
+grep -q '日常用法' "$ROOT/README.md" || fail "README 没有日常用法"
 grep -q '1500' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diff 体量闸门"
 grep -q '一个交付负责人' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少交付负责人"
 grep -q '接口约定' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少接口约定"
@@ -236,6 +253,23 @@ total = sum(len(s["skills"]) for s in d["sources"])
 assert total == 38, total
 ' "$ROOT/externals.json" || fail "externals.json 清单结构校验失败"
 python3 "$ROOT/scripts/sync-externals.py" --list >/dev/null || fail "sync-externals.py --list 失败"
+python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+assert d["version"] == 1
+egm = next(item for item in d["plugins"] if item["id"] == "egm")
+assert egm["verified_commit"] == "41d5696aee3212f5e6ca7e4360a9d09e8d2333b5"
+assert egm["install"] == "whole-plugin"
+assert egm["hosts"]["default"] == "codex"
+assert egm["hosts"]["codex"]["commands"] == [
+    "codex plugin marketplace add google/elephant-goldfish-model",
+    "codex plugin add egm@egm",
+]
+claude = egm["hosts"]["claude_code"]
+assert claude["default"] is False
+assert claude["min_version"] == "2.1.271"
+assert "claude plugin install egm@egm" in claude["commands"]
+' "$ROOT/plugins.json" || fail "plugins.json 未记下已核对的 EGM 整插件"
 bash -n "$ROOT/scripts/setup-project.sh" || fail "setup-project.sh 语法检查失败"
 proj_setup="$BASE/big project"
 "$ROOT/scripts/setup-project.sh" --project "$proj_setup" --only diagram >/dev/null || fail "setup-project --only diagram 失败"
@@ -246,6 +280,25 @@ proj_offline="$BASE/big project offline"
 "$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
 assert_symlink "$proj_offline/.agents/skills/diagram" "$root_phys/skills/diagram"
 assert_symlink "$proj_offline/.agents/skills/lead" "$root_phys/skills/lead"
+egm_proj="$BASE/egm project"
+egm_out=$("$ROOT/scripts/setup-project.sh" --project "$egm_proj" --only diagram --with-egm)
+printf '%s\n' "$egm_out" | grep -F -q 'codex plugin marketplace add google/elephant-goldfish-model' || fail "未打印 Codex marketplace 命令"
+printf '%s\n' "$egm_out" | grep -F -q 'codex plugin add egm@egm' || fail "未打印 Codex plugin add"
+printf '%s\n' "$egm_out" | grep -F -q '41d5696aee3212f5e6ca7e4360a9d09e8d2333b5' || fail "未打印已核对的 EGM 提交"
+printf '%s\n' "$egm_out" | grep -F -q 'claude plugin install egm@egm' || fail "未打印 Claude Code 安装命令"
+printf '%s\n' "$egm_out" | grep -F -q '2.1.271' || fail "未写明 Claude Code 版本要求"
+printf '%s\n' "$egm_out" | grep -F -q '不执行' || fail "应写明 EGM 命令不执行"
+assert_symlink "$egm_proj/.agents/skills/diagram" "$root_phys/skills/diagram"
+[ ! -e "$egm_proj/.agents/skills/lead" ] || fail "--only diagram --with-egm 不应安装 lead"
+desk_proj="$BASE/desk project"
+desk_out=$("$ROOT/scripts/setup-project.sh" --project "$desk_proj" --only lead --with-local-desktop)
+if [ "$(uname -s)" = "Darwin" ]; then
+  grep -q -F '<!-- agent-kit:local-desktop:begin -->' "$desk_proj/.agents/local-desktop.md" || fail "macOS 应写入桌面规则"
+else
+  printf '%s\n' "$desk_out" | grep -q '跳过本地桌面' || fail "非 macOS 应跳过本地桌面模块"
+  [ ! -e "$desk_proj/.agents/local-desktop.md" ] || fail "非 macOS 不应写入桌面规则"
+fi
+assert_symlink "$desk_proj/.agents/skills/lead" "$root_phys/skills/lead"
 # 越界软链保护：项目 .agents/skills 指向外部目录时必须拒绝
 proj_escape="$BASE/project escape"
 trap_dir="$BASE/global trap"
@@ -738,6 +791,9 @@ expect_ok "$hooks_home" "$install" --dry-run --hooks-into "$hooks_proj"
 [ ! -e "$hooks_proj/.codex/hooks.json" ] || fail "预演不应复制 hook"
 expect_ok "$hooks_home" "$install" --hooks-into "$hooks_proj"
 [ -x "$hooks_proj/.claude/hooks/stop-verify.sh" ] || fail "应复制可执行的 stop hook"
+[ -x "$hooks_proj/.claude/hooks/stop-release.sh" ] || fail "应复制可执行的 stop-release hook"
+[ -x "$hooks_proj/.codex/hooks/stop-release.sh" ] || fail "应复制 Codex 的 stop-release hook"
+[ -f "$hooks_proj/.agent-kit/release.fragment.json" ] || fail "应复制收尾 hook 片段"
 [ -f "$hooks_proj/.codex/hooks.json" ] || fail "应复制 Codex hooks 示例"
 [ -f "$hooks_proj/.cursor/hooks.json" ] || fail "应复制 Cursor hooks 示例"
 [ -f "$hooks_proj/.agent-kit/verify-command.example" ] || fail "应复制验证命令示例"
@@ -832,3 +888,6 @@ ok "安装和卸载都没有改仓库里的规则和 skill"
 
 assert_real_untouched
 ok "全部临时 HOME 测试完成，环境变量 HOME 指向的目录未变化"
+bash "$ROOT/tests/test-stop-release.sh"
+bash "$ROOT/tests/test-local-desktop.sh"
+bash "$ROOT/tests/test-contract-check.sh"
