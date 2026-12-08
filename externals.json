@@ -7,6 +7,7 @@
       "id": "mattpocock-skills",
       "repo": "https://github.com/mattpocock/skills.git",
       "ref": "main",
+      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
       "skills": [
         { "name": "setup-matt-pocock-skills", "path": "skills/engineering/setup-matt-pocock-skills" },
         { "name": "ask-matt", "path": "skills/engineering/ask-matt" },
@@ -25,7 +26,7 @@
         { "name": "diagnosing-bugs", "path": "skills/engineering/diagnosing-bugs" },
         { "name": "codebase-design", "path": "skills/engineering/codebase-design" },
         { "name": "improve-codebase-architecture", "path": "skills/engineering/improve-codebase-architecture" },
-        { "name": "code-review", "path": "skills/engineering/code-review" },
+        {"name": "code-review", "path": "skills/engineering/code-review", "description_override": "Review changes since a commit, branch, tag, or merge-base on two axes, standards and spec, in parallel sub-agents, reported side by side. Use when asked to review a branch, a PR, work in progress, or review since a fixed point."},
         { "name": "pr", "path": "skills/engineering/pr" },
         { "name": "retro", "path": "skills/engineering/retro" },
         { "name": "writing-for-agents", "path": "skills/productivity/writing-for-agents" },
@@ -36,6 +37,7 @@
       "id": "pstack",
       "repo": "https://github.com/cursor/plugins.git",
       "ref": "main",
+      "commit": "faa9c56d0f8034ef75948c7f0dc411ff2d950251",
       "sparse_subdir": "pstack",
       "skills": [
         { "name": "how", "path": "pstack/skills/how" },
@@ -54,19 +56,21 @@
       "id": "anthropics-skills",
       "repo": "https://github.com/anthropics/skills.git",
       "ref": "main",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
       "sparse_subdirs": [
         "skills/internal-comms",
         "skills/doc-coauthoring"
       ],
       "skills": [
         { "name": "internal-comms", "path": "skills/internal-comms" },
-        { "name": "doc-coauthoring", "path": "skills/doc-coauthoring" }
+        {"name": "doc-coauthoring", "path": "skills/doc-coauthoring", "description_override": "Co-author documentation, proposals, technical specs, and decision docs. Transfer context, iterate on the draft, then check that a reader can use it. Use when the user asks to write docs, proposals, or specs."}
       ]
     },
     {
       "id": "mermaid-diagram",
       "repo": "https://github.com/mgranberry/mermaid-diagram-skill.git",
       "ref": "main",
+      "commit": "491c608d42d86143e03aff53ebf5e1e3e0f605ba",
       "skills": [
         { "name": "mermaid-diagram", "path": "." }
       ]
@@ -75,6 +79,7 @@
       "id": "plannotator",
       "repo": "https://github.com/backnotprop/plannotator.git",
       "ref": "main",
+      "commit": "5e73b034e96965a06a64a8b2c96acada09d20870",
       "blobless": true,
       "sparse_subdirs": [
         "apps/skills/core/plannotator",
@@ -82,10 +87,30 @@
         "apps/skills/core/plannotator-review"
       ],
       "skills": [
-        { "name": "plannotator", "path": "apps/skills/core/plannotator" },
+        {"name": "plannotator", "path": "apps/skills/core/plannotator", "description_override": "Use the Plannotator tool or CLI for plan review, code review, annotating files, URLs, folders, or local apps, the last assistant message, archived plan decisions, Guided Review export, and Inbox. Prefer a more specific plannotator-* skill when one matches."},
         { "name": "plannotator-annotate", "path": "apps/skills/core/plannotator-annotate" },
         { "name": "plannotator-review", "path": "apps/skills/core/plannotator-review" }
       ]
+    }
+  ],
+  "name_collisions": [
+    {
+      "name": "tdd",
+      "present_in": {
+        "mattpocock-skills": "skills/engineering/tdd",
+        "pstack": "pstack/skills/tdd"
+      },
+      "selected": "mattpocock-skills",
+      "note": "matt 的 tdd 是 red-green-refactor 功能实现；pstack 的 tdd 只在用户点名或有廉价失败测试时补回归。同名不同义，默认只选 matt。"
+    },
+    {
+      "name": "teach",
+      "present_in": {
+        "mattpocock-skills": "skills/productivity/teach",
+        "pstack": "pstack/skills/teach"
+      },
+      "selected": null,
+      "note": "两者都未入选。matt 的 teach 是工作区内的多会话教学；pstack 的 teach 把 how 与 why 织成讲解。加入任何一方前先把 selected 改成那个源 id。"
     }
   ]
 }

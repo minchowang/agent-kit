@@ -7,6 +7,7 @@
 #   ./scripts/setup-project.sh --project /path/to/big-project --only lead     # 只装总控编排 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --only externals # 只装外部社区 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --offline       # 离线复用本机已有缓存
+#   ./scripts/setup-project.sh --project /path/to/big-project --group life    # 额外安装默认关闭的 life 组
 #   ./scripts/setup-project.sh --global                                       # 装进 ~/.agents/skills（并同步 Claude）
 set -euo pipefail
 
@@ -18,6 +19,7 @@ ONLY=""
 OFFLINE=0
 FORCE=0
 SOURCE_FILTER=""
+GROUP_NAMES=()
 
 usage() {
   cat <<'EOF'
@@ -28,6 +30,7 @@ usage() {
   --global            安装到全局 ~/.agents/skills/（若存在 ~/.agents/bin/sync-skills.py 则自动同步）
   --only <mode>       仅安装某一部分：diagram | lead | externals
   --source <id>       仅同步 externals.json 中的指定外部源（如 pstack 或 mattpocock-skills）
+  --group <name>      额外安装默认关闭的组（目前只有 life）。可重复。不带此参数不会装入该组
   --offline           离线模式：外部 skill 仅复用本机缓存，不访问网络
   --force             若已有指向他处的同名软链，允许改挂
   -h, --help          显示帮助
@@ -53,6 +56,11 @@ while [ $# -gt 0 ]; do
     --source)
       [ $# -ge 2 ] || { echo "错误：--source 需要外部源 id" >&2; exit 2; }
       SOURCE_FILTER="$2"
+      shift 2
+      ;;
+    --group)
+      [ $# -ge 2 ] || { echo "错误：--group 需要组名，例如 life" >&2; exit 2; }
+      GROUP_NAMES+=("$2")
       shift 2
       ;;
     --offline)
@@ -115,11 +123,11 @@ else
   esac
 fi
 
-preflight_builtin() {
+preflight_link() {
   local name="$1"
-  local src="$ROOT/skills/$name"
+  local src="$2"
   local dst="$TARGET_DIR/$name"
-  [ -f "$src/SKILL.md" ] || { echo "错误：找不到内置 skill：$src" >&2; exit 1; }
+  [ -f "$src/SKILL.md" ] || { echo "错误：找不到 skill：$src" >&2; exit 1; }
   if [ -L "$dst" ]; then
     local cur
     cur="$(cd -P "$dst" 2>/dev/null && pwd || true)"
@@ -136,9 +144,9 @@ preflight_builtin() {
   fi
 }
 
-link_builtin() {
+link_one() {
   local name="$1"
-  local src="$ROOT/skills/$name"
+  local src="$2"
   local dst="$TARGET_DIR/$name"
   if [ -L "$dst" ]; then
     local cur
@@ -175,14 +183,48 @@ esac
 
 echo "目标 skills 目录：$TARGET_DIR"
 
+install_group() {
+  local name="$1"
+  local dir="$ROOT/groups/$name"
+  local skill_dir base found
+  if [ ! -d "$dir" ]; then
+    echo "错误：没有这个 skill 组：$name" >&2
+    exit 1
+  fi
+  echo "[可选组 $name]"
+  found=0
+  for skill_dir in "$dir"/*/; do
+    [ -d "$skill_dir" ] || continue
+    [ -f "$skill_dir/SKILL.md" ] || continue
+    base=$(basename "$skill_dir")
+    skill_dir=${skill_dir%/}
+    preflight_link "$base" "$skill_dir"
+    found=1
+  done
+  if [ "$found" -eq 0 ]; then
+    echo "  [empty] $name 组没有可安装的 skill（见 $dir/README.md）"
+    return 0
+  fi
+  for skill_dir in "$dir"/*/; do
+    [ -d "$skill_dir" ] || continue
+    [ -f "$skill_dir/SKILL.md" ] || continue
+    base=$(basename "$skill_dir")
+    skill_dir=${skill_dir%/}
+    link_one "$base" "$skill_dir"
+  done
+}
+
 # 先做内置 skill 全量冲突预检，避免部分写入
-[ "$INSTALL_DIAGRAM" -eq 1 ] && preflight_builtin diagram
-[ "$INSTALL_LEAD" -eq 1 ] && preflight_builtin lead
+[ "$INSTALL_DIAGRAM" -eq 1 ] && preflight_link diagram "$ROOT/skills/diagram"
+[ "$INSTALL_LEAD" -eq 1 ] && preflight_link lead "$ROOT/skills/lead"
+for group_name in "${GROUP_NAMES[@]}"; do
+  install_group "$group_name"
+done
 
 if [ "$INSTALL_DIAGRAM" -eq 1 ] || [ "$INSTALL_LEAD" -eq 1 ]; then
   echo "[内置自包含 skill]"
-  [ "$INSTALL_DIAGRAM" -eq 1 ] && link_builtin diagram
-  [ "$INSTALL_LEAD" -eq 1 ] && link_builtin lead
+  [ "$INSTALL_DIAGRAM" -eq 1 ] && link_one diagram "$ROOT/skills/diagram"
+  [ "$INSTALL_LEAD" -eq 1 ] && link_one lead "$ROOT/skills/lead"
 fi
 
 if [ "$INSTALL_EXTERNALS" -eq 1 ]; then

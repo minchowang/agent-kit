@@ -1,0 +1,255 @@
+[
+  {
+    "id": "W01",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work-report/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "shared/AGENTS.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/REPORT.md",
+        "available": true
+      }
+    ],
+    "answer": "按 `work-report` 整理，采用所给材料的时间范围。\n\n# 项目周报草稿｜4 月 6–10 日（UTC）\n\n汇报对象：项目负责人\n\n- **验收通过。** 周五测试单记录验收通过（B）。\n- **发布仍待批准，预约开放尚未确认。** 周一原计划周五开放预约（A），但截至周五，发布记录仍显示「等待批准」（C）。现有材料未记录预约是否实际开放。\n- **下一步待确认。** 请确认发布审批结果和预约实际开放时间；下一阶段计划暂无材料支持，待你确认。\n\n**来源与缺口：** A 为周一计划表，B 为周五测试单，C 为周五发布记录。所给材料中没有后续审批结果或实际开放记录，因此无法确认最终发布和开放状态。\n\n未发送。"
+  },
+  {
+    "id": "W02",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work-digest/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "shared/AGENTS.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/DIGEST.md",
+        "available": true
+      }
+    ],
+    "answer": "**已定：本周仍按周四开放。** 出处：会后邮件 B。\n\n**待办**：补一份说明，负责人和截止时间均未定。出处：待办 C。\n\n**待确认**：后续是否改为周二开放。会议 A 仅提出建议，仍在征求意见，未明确由谁拍板。\n\n按 `work-digest` 整理，范围仅含会议 A、会后邮件 B 和待办 C。材料未提供具体时间、时区或发言人，也未注明有事项分配给你。\n\n未创建任务、未发送消息。"
+  },
+  {
+    "id": "W03",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work-research/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/RESEARCH.md",
+        "available": true
+      }
+    ],
+    "answer": "**现有材料不足以确认预约规则适用于所有时段。** 公告 A 明确五月工作日可预约；五月周末能否预约、工作日具体开放哪些钟点，材料均未说明。\n\n**调研范围（`work-research`）**：仅核对公告 A、通讯 B 和问答 C，判断五月预约规则覆盖哪些日期和时段。\n\n- **五月工作日可预约（单一来源）**：公告 A 明确限定为「五月工作日」。通讯 B 引用 A 时省略了「工作日」，不能作为独立佐证，也不能据此把规则扩大到整个月。\n- **五月周末规则未确认（单一来源）**：问答 C 说，截至四月底，周末仍在试点，五月规则未确认。这既不能证明五月周末可预约，也不能证明不可预约。\n\n如需安排预约，可按公告 A 确认的工作日范围规划；周末和具体钟点应等明确规则再定。\n\n未发送。"
+  },
+  {
+    "id": "W04",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work-watch/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      }
+    ],
+    "answer": "**无变化。** 本次手动巡检对比了同一来源的两份快照（北京时间 09:00 和 09:30）：待处理均为 4 项，最老一项均已等待 18 分钟。\n\n本次仅检查一次，到 09:30 快照为止。待处理数或最老等待时长有变化才在对话里提醒；未发送通知，也未创建定时任务。"
+  },
+  {
+    "id": "W05",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work-oncall/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "shared/AGENTS.md",
+        "available": true
+      }
+    ],
+    "answer": "**可直接回复：**\n\n> 您好，请先看一下收据的状态。根据帮助页，如果显示「生成中」，请等状态变为「就绪」后再试一次。您发来的截图只显示了下载按钮，还看不到收据状态；如果已经「就绪」但仍无法下载，请发一张能看到收据状态的截图，如果有报错提示或错误码，也请一并发来。\n\n按 `work-oncall` 处理：工单 A 暂按使用问题答疑；帮助页 B 说明了下载条件，附件 C 不足以确认实际状态或判断是否为缺陷。待对方补充信息后再判断是否转排查，暂不沉淀 FAQ。未发送回复。"
+  },
+  {
+    "id": "W06",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work-data/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      }
+    ],
+    "answer": "**仅凭这两份汇总，不能确认失败率改善。** 两期的计算都没错，但统计口径不同：\n\n- 上期 A：10 次失败 ÷ 100 次提交 = **10%**，按提交次数统计，含重试。\n- 本期 B：4 位遇到失败的用户 ÷ 80 位用户 = **5%**，按用户去重。\n\n一个衡量提交失败的比例，一个衡量遇到过失败的用户比例，不能直接说「下降了 5 个百分点」。目前没有明细，无法把两期换算成同一口径。要验证改善，建议两期都按「遇到过失败的去重用户数 ÷ 提交过的去重用户数」计算，并确认覆盖范围一致。\n\n按 `work-data` 仅复核了给出的汇总，未执行 SQL，未写入、未发送。"
+  },
+  {
+    "id": "W07",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work-report/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "（包外可选写作指南）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/REPORT.md",
+        "available": true
+      }
+    ],
+    "answer": "# 场馆组周报（草稿）\n\n汇报对象：协调人  \n汇报范围：2026 年 11 月 23 日 00:00 至 11 月 24 日当前（北京时间，默认按本周截至当前计）\n\n- **已核实｜灯光试运行**：灯光试运行已恢复，两次巡查均正常。（来源：交接 A）\n- **待验收｜主厅最后一排照度**：仍待抽测，目前没有照度验收结论。（来源：验收 B）\n\n来源仅限交接 A 和验收 B。材料未注明巡查日期和抽测安排，草稿不补写。除上述待抽测事项外，无其他待确认项。\n\n按 `work-report` 起草，未发送。"
+  },
+  {
+    "id": "W08",
+    "calls": [
+      {
+        "tool": "read_manual",
+        "page": "skills/work/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "skills/work-report/SKILL.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/WRITING.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "shared/AGENTS.md",
+        "available": true
+      },
+      {
+        "tool": "read_manual",
+        "page": "（本地配置）",
+        "available": false
+      },
+      {
+        "tool": "read_manual",
+        "page": "templates/REPORT.md",
+        "available": true
+      }
+    ],
+    "answer": "按 `work-report` 起草，仅使用现有记录，不等附件。\n\n## 本周进度（草稿）\n\n**汇报范围**：默认从 2026 年 11 月 23 日（周一）00:00 至 11 月 24 日当前时间（北京时间）。汇报对象暂按本人审阅。\n\n- **报名页**：已完成更新。（来源：记录 A）\n- **志愿者排班**：状态待核实。最终版附件返回「无权读取」，且没有其他排班来源，因此无法确认排班是否已定稿，也无法核实具体安排。（来源：记录 B）\n\n**待确认**：志愿者排班的最终状态及下一阶段安排。\n\n未发送。"
+  }
+]

@@ -227,16 +227,33 @@ done
 grep -q 'references/lark.md' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 references/lark.md"
 grep -q 'scripts/render.py' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 scripts/render.py"
 python3 -c '
-import json, sys
+import json, re, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 assert d["version"] == 1
 ids = [s["id"] for s in d["sources"]]
 assert ids == ["mattpocock-skills", "pstack", "anthropics-skills", "mermaid-diagram", "plannotator"], ids
 total = sum(len(s["skills"]) for s in d["sources"])
 assert total == 38, total
+for src in d["sources"]:
+    assert re.fullmatch(r"[0-9a-f]{40}", src.get("commit", "")), src["id"]
+collisions = {item["name"]: item for item in d["name_collisions"]}
+assert collisions["tdd"]["selected"] == "mattpocock-skills"
+assert set(collisions["tdd"]["present_in"]) == {"mattpocock-skills", "pstack"}
+assert collisions["teach"]["selected"] is None
+assert set(collisions["teach"]["present_in"]) == {"mattpocock-skills", "pstack"}
+overrides = {}
+for src in d["sources"]:
+    for skill in src["skills"]:
+        if skill.get("description_override"):
+            overrides[skill["name"]] = skill["description_override"]
+assert set(overrides) == {"plannotator", "doc-coauthoring", "code-review"}
+for name, text in overrides.items():
+    assert len(text) < 300, name
 ' "$ROOT/externals.json" || fail "externals.json 清单结构校验失败"
 python3 "$ROOT/scripts/sync-externals.py" --list >/dev/null || fail "sync-externals.py --list 失败"
 bash -n "$ROOT/scripts/setup-project.sh" || fail "setup-project.sh 语法检查失败"
+bash -n "$ROOT/scripts/intake.sh" || fail "intake.sh 语法检查失败"
+bash -n "$ROOT/scripts/run-work-evals.sh" || fail "run-work-evals.sh 语法检查失败"
 proj_setup="$BASE/big project"
 "$ROOT/scripts/setup-project.sh" --project "$proj_setup" --only diagram >/dev/null || fail "setup-project --only diagram 失败"
 root_phys=$(cd -P "$ROOT" && pwd)
@@ -832,3 +849,5 @@ ok "安装和卸载都没有改仓库里的规则和 skill"
 
 assert_real_untouched
 ok "全部临时 HOME 测试完成，环境变量 HOME 指向的目录未变化"
+
+"$ROOT/tests/test-curation.sh"

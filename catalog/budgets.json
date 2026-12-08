@@ -1,0 +1,20 @@
+{
+  "jaccard_threshold": 0.5,
+  "hosts": {
+    "codex": {
+      "budget": 5400,
+      "exclude_disable_model_invocation": true,
+      "exclude_allow_implicit_false": true
+    },
+    "claude": {
+      "budget": null,
+      "exclude_disable_model_invocation": true,
+      "exclude_allow_implicit_false": false
+    },
+    "gemini": {
+      "budget": null,
+      "exclude_disable_model_invocation": true,
+      "exclude_allow_implicit_false": false
+    }
+  }
+}

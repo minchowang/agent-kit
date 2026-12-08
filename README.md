@@ -33,13 +33,19 @@ cd agent-kit
 ./scripts/setup-project.sh --project /path/to/big-project --offline         # 离线复用本机缓存
 ```
 
-也可以按源单独同步与更新（大仓库自动按 `sparse_subdir` / `sparse_subdirs` 稀疏检出，每次在线运行拉取目标分支最新提交并打印变更文件）：
+也可以按源单独同步。大仓库按 `sparse_subdir` / `sparse_subdirs` 稀疏检出。在线同步只检出 `externals.json` 里的 `commit`，不跟随 `main`。要升级某一个源时用 `--bump`，它先打印该源已选 skill 的 diff，再改 pin：
 
 ```bash
 python3 scripts/sync-externals.py --list
 python3 scripts/sync-externals.py --link
 python3 scripts/sync-externals.py --source plannotator --link
+python3 scripts/sync-externals.py --bump mattpocock-skills
+python3 scripts/check-skills.py
+./scripts/intake.sh --dry-run --path /path/to/candidate <source-id> <skill-name>
+./scripts/setup-project.sh --project /path/to/big-project --group life
 ```
+
+`life` 组默认不安装，不占用研发目录预算。准入标准、发现来源和升级节奏见 `docs/curation.md`。
 
 仅安装全局规则（`shared/AGENTS.md`）与内置 skill（零联网，写入卸载清单供 `uninstall.sh` 精确清理），以及运行临时 `HOME` 隔离测试：
 
@@ -95,15 +101,19 @@ agent-kit/
 ├── .claude-plugin/
 │   └── marketplace.json            # Claude Marketplace 标准清单
 ├── README.md / LICENSE / AGENTS.md
-├── externals.json                  # 5 个社区源共 38 个零冲突 skill 声明清单
+├── externals.json                  # 5 个社区源，各带 commit pin，共 38 个 skill
+├── docs/curation.md                # 发现来源、准入、pin 和升级
+├── catalog/                        # 上游 frontmatter 快照、目录预算和相似描述允许名单
+├── groups/life/                    # 默认关闭的非研发 skill 组
 ├── extras.md                       # 其他外部工具试用避坑记录
+├── evals/work/                     # 八道工作行为题，准入时对照
 ├── shared/
 │   ├── AGENTS.md                   # 四层开放通用规则、Markdown 评审约定与中文表达规范
 │   └── business-context.md         # 业务与平台层接入协议
 ├── skills/
 │   ├── diagram/                    # 飞书/Lark 画板与统一色板渲染（agentskills.io 标准）
 │   └── lead/                       # 宿主无关的大需求总控台编排入口
-├── scripts/                        # setup-project.sh / sync-externals.py / install.sh / uninstall.sh / change-check.py
+├── scripts/                        # setup-project.sh / sync-externals.py / check-skills.py / intake.sh / install.sh / uninstall.sh / change-check.py
 ├── templates/
 │   └── hooks/                      # claude / codex / cursor 校验 hook 脚手架
 └── tests/
