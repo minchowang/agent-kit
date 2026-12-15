@@ -64,6 +64,22 @@
       ]
     },
     {
+      "id": "zh-tech-writing",
+      "repo": "https://github.com/statefulai/zh-tech-writing.git",
+      "ref": "main",
+      "skills": [
+        { "name": "zh-tech-writing", "path": "." }
+      ]
+    },
+    {
+      "id": "humanizer-zh",
+      "repo": "https://github.com/op7418/Humanizer-zh.git",
+      "ref": "main",
+      "skills": [
+        { "name": "humanizer-zh", "path": "." }
+      ]
+    },
+    {
       "id": "mermaid-diagram",
       "repo": "https://github.com/mgranberry/mermaid-diagram-skill.git",
       "ref": "main",

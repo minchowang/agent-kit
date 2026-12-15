@@ -2,7 +2,7 @@
 
 按 `agentskills.io` 开放规范设计的个人 Agent 工具箱，四层对外开放，不绑定具体宿主、模型或公司平台。
 
-本仓库坚持**社区优先、零重复造轮子**：全链路工程方法、交互式方案/代码批注、文档协作、技术写作与通用 Mermaid 绘图全部通过 `externals.json` 原生挂载 5 个一线社区源（`mattpocock/skills`、`cursor/plugins` `pstack`、`anthropics/skills`、`mermaid-diagram-skill`、`backnotprop/plannotator`）；仓库内仅保留 2 个 100% 自包含的胶水补位 skill——`diagram`（飞书/Lark 可编辑画板适配与统一色板渲染）与 `lead`（跨宿主大需求总控台 Coordinator 编排入口）。
+`externals.json` 登记了 7 个社区源，涵盖工程开发、评审、文档写作和 Mermaid 绘图。仓库内置两个 skill，`diagram` 用于飞书/Lark 可编辑画板与统一色板渲染，`lead` 用于协调跨工作区任务。
 
 常驻规则在 `shared/AGENTS.md`。仓库根目录的 `AGENTS.md` 只写怎么维护本仓库，安装脚本不会把它装进用户主目录。
 
@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 宿主与指挥塔层 | 优先承接当前 ADE 或编辑器的原生编排与工作区能力；无外部宿主时退回标准 `git worktree` | 切换宿主官方 skill 并改本机规则，本仓库不改 |
 | 模型引擎层 | 不规定模型选型或角色分工，所有 skill 遵循通用开放格式 | 由外部 ADE、CI 或客户端自行配置 |
-| 通用方法论层 | 以 `mattpocock/skills` 为全链路编码基座，叠 `pstack`、`anthropics/skills`、`mermaid-diagram`、`plannotator` 社区源；自研仅留 `diagram` 与 `lead` | 改 `externals.json` 或跑同步脚本即可增删升级 |
+| 通用方法论层 | 工程、评审、写作和本地绘图使用社区 skill，仓库内置 `diagram` 与 `lead` | 在 `externals.json` 增删来源，用同步脚本更新 |
 | 业务与平台层 | 通过 `shared/business-context.md` 与 `~/.agents/agent-kit.local.md` 接入业务 skill 和内部平台工具 | 更换业务或环境时整层替换 |
 
 ## 安装和更新
@@ -39,6 +39,8 @@ cd agent-kit
 python3 scripts/sync-externals.py --list
 python3 scripts/sync-externals.py --link
 python3 scripts/sync-externals.py --source plannotator --link
+python3 scripts/sync-externals.py --source zh-tech-writing --link
+python3 scripts/sync-externals.py --source humanizer-zh --link
 ```
 
 仅安装全局规则（`shared/AGENTS.md`）与内置 skill（零联网，写入卸载清单供 `uninstall.sh` 精确清理），以及运行临时 `HOME` 隔离测试：
@@ -53,9 +55,9 @@ python3 scripts/sync-externals.py --source plannotator --link
 
 生态标准分发开箱支持：仓库已含 `.claude-plugin/marketplace.json`，`skills/diagram` 与 `skills/lead` 均符合 `agentskills.io` 自包含结构，可直接通过 `npx skills`、Claude Marketplace、Codex、Antigravity（`agy`）或 Cursor 加载。
 
-## 全链路场景速查（5 个社区源 + 2 项自研补位）
+## 按任务选择 Skill
 
-英文社区 skill 同样可直接指导中文开发与文档写作，输出中文时遵循 `shared/AGENTS.md` 的中文表达规范：
+安装共享规则和对应社区 skill 后，按任务描述选择写作工具。正式中文技术文档交付前用 `humanizer-zh` 通读一次。只要求审阅时给出意见，不改原稿。普通问答和日常排查无需走文档流程。
 
 | 研发阶段 | 直接调用的 Skill | 来源 |
 | --- | --- | --- |
@@ -69,7 +71,10 @@ python3 scripts/sync-externals.py --source plannotator --link
 | 复杂 Bug 排障与性能指标审计 | `diagnosing-bugs` + `benchmark-checklist` | 社区：`mattpocock/skills` + `pstack` |
 | 代码瘦身、深模块重构与结构防呆 | `codebase-design`、`improve-codebase-architecture` + `principle-subtract-before-you-add`、`correct` | 社区：`mattpocock/skills` + `pstack` |
 | 代码评审与 PR 交付 | `code-review`、`pr`（重大改动叠宿主多 Agent 编排） | 社区：`mattpocock/skills` |
-| 汇报、技术方案共创、写作与去 AI 味 | `internal-comms`、`doc-coauthoring` + `technical-writing`、`unslop` | 社区：`anthropics/skills` + `pstack` |
+| 中文技术方案、架构说明和复盘的起草、结构调整与评审 | `zh-tech-writing` | [statefulai/zh-tech-writing](https://github.com/statefulai/zh-tech-writing) |
+| 正式中文技术文档定稿、已有中文稿件润色 | `humanizer-zh` | [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh) |
+| 汇报、文档共创、重要评审稿的读者测试 | `internal-comms`、`doc-coauthoring` | 社区：`anthropics/skills` |
+| 英文技术写作与润色 | `technical-writing`、`unslop` | 社区：`pstack` |
 | 本地 Markdown 通用 Mermaid 绘图 | `mermaid-diagram` | 社区：`mgranberry/mermaid-diagram-skill` |
 | 飞书/Lark 可编辑画板与统一色板出图 | `diagram` | 自研补位（本仓库内置） |
 | 复盘沉淀与跨会话无损交接 | `retro`、`writing-for-agents`、`handoff` | 社区：`mattpocock/skills` |
@@ -95,7 +100,7 @@ agent-kit/
 ├── .claude-plugin/
 │   └── marketplace.json            # Claude Marketplace 标准清单
 ├── README.md / LICENSE / AGENTS.md
-├── externals.json                  # 5 个社区源共 38 个零冲突 skill 声明清单
+├── externals.json                  # 7 个社区源，共 40 个外部 skill
 ├── extras.md                       # 其他外部工具试用避坑记录
 ├── shared/
 │   ├── AGENTS.md                   # 四层开放通用规则、Markdown 评审约定与中文表达规范

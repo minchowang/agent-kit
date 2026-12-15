@@ -231,9 +231,9 @@ import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 assert d["version"] == 1
 ids = [s["id"] for s in d["sources"]]
-assert ids == ["mattpocock-skills", "pstack", "anthropics-skills", "mermaid-diagram", "plannotator"], ids
-total = sum(len(s["skills"]) for s in d["sources"])
-assert total == 38, total
+assert ids == ["mattpocock-skills", "pstack", "anthropics-skills", "zh-tech-writing", "humanizer-zh", "mermaid-diagram", "plannotator"], ids
+names = [item["name"] for source in d["sources"] for item in source["skills"]]
+assert len(names) == len(set(names)) == 40, names
 ' "$ROOT/externals.json" || fail "externals.json 清单结构校验失败"
 python3 "$ROOT/scripts/sync-externals.py" --list >/dev/null || fail "sync-externals.py --list 失败"
 bash -n "$ROOT/scripts/setup-project.sh" || fail "setup-project.sh 语法检查失败"
@@ -243,9 +243,18 @@ root_phys=$(cd -P "$ROOT" && pwd)
 assert_symlink "$proj_setup/.agents/skills/diagram" "$root_phys/skills/diagram"
 [ ! -e "$proj_setup/.agents/skills/lead" ] || fail "--only diagram 不应安装 lead"
 proj_offline="$BASE/big project offline"
-"$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
+writing_home="$BASE/writing home"
+for name in zh-tech-writing humanizer-zh; do
+  cache="$writing_home/.agents/externals/$name"
+  mkdir -p "$cache"
+  printf -- '---\nname: %s\ndescription: demo\n---\n' "$name" > "$cache/SKILL.md"
+done
+HOME="$writing_home" "$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
 assert_symlink "$proj_offline/.agents/skills/diagram" "$root_phys/skills/diagram"
 assert_symlink "$proj_offline/.agents/skills/lead" "$root_phys/skills/lead"
+for name in zh-tech-writing humanizer-zh; do
+  assert_symlink "$proj_offline/.agents/skills/$name" "$(cd -P "$writing_home/.agents/externals/$name" && pwd)"
+done
 # 越界软链保护：项目 .agents/skills 指向外部目录时必须拒绝
 proj_escape="$BASE/project escape"
 trap_dir="$BASE/global trap"

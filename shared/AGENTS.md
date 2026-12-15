@@ -38,7 +38,7 @@
 
 需要发布飞书/Lark 可编辑画板、做 PlantUML 预检或按统一色板渲染 SVG/PNG 时，用 `diagram`；纯本地 Markdown 通用 Mermaid 绘图交给外部 `mermaid-diagram`。需要让当前会话担任总控台（Coordinator）编排多模块/多仓大需求时，以 `lead`（或 `/lead`、`$lead`）启动 `lead` skill。
 
-完整研发工作流、批注评审与通用写作（需求拷问、老代码深读、问题重构、规格拆单、TDD 实现、Bug 排障、架构深化、代码瘦身、双轴评审、交互式方案与代码批注、技术写作与去 AI 味、汇报与方案共创、复盘与跨会话交接）直接交给按 `externals.json` 原生安装的社区 Skill（`mattpocock/skills`、`pstack`、`anthropics/skills`、`mermaid-diagram`、`plannotator`），本仓库不重复维护；英文 skill 同样可用于指导中文产出，输出中文时遵循下方「中文表达」规范。同工作区的普通评审由当前会话负责，按需使用引擎原生子任务。点名其他引擎、需要隔离工作区或跟踪交付时，由主会话通过宿主编排并验收。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
+研发、评审与写作按任务选择 `externals.json` 中的社区 skill。同工作区的普通评审由当前会话负责，按需使用引擎原生子任务。点名其他引擎、需要隔离工作区或跟踪交付时，由主会话通过宿主编排并验收。单查一个平台对象直接用平台工具，单项业务诊断直接用业务 Skill。
 
 需要用户评审、逐行批注或多轮迭代的方案、接口契约与任务清单默认写成 Markdown（如落盘到工作区 `.scratch/<feature>/spec.md`，需要交互式划词审批时配合 `plannotator`），不把待批注方案渲染成只读内联 HTML；内联 HTML 仅用于纯数据图表、看板或一次性视觉原型。
 
@@ -46,9 +46,13 @@
 
 Codex 用 `$<skill>`，Claude Code 和 Cursor 用同名的 `/` 命令。目标 skill 因 `disable-model-invocation: true` 未出现在可用列表、宿主无 `Skill` 工具，或正文要求 `Call the Skill tool with "<name>"` 时，直接读取 `<project>/.agents/skills/<name>/SKILL.md` 或 `~/.agents/skills/<name>/SKILL.md` 执行。未配置 `docs/agents/` 的仓库在运行 `wayfinder` / `to-spec` / `to-tickets` / `implement` 时，默认沿用 `setup-matt-pocock-skills/issue-tracker-local.md` 的 `.scratch/` 本地文件约定（首次写入前将 `.scratch/` 加入 `.git/info/exclude`）。
 
-## 中文表达
+## 文档写作
 
-回复、总结、周报、群消息、文档，凡是给人看的中文都按这几条写；通用技术文档写作与去 AI 味配合外部 `technical-writing` / `unslop`。
+- 起草、组织或评审中文技术方案、架构说明和复盘时，先核实材料，再用 `zh-tech-writing`。区分计划、已实现、已部署、运行观察和验收结果。只要求审阅时列出问题和依据，不改原稿。
+- 正式中文技术文档交付前，用 `humanizer-zh` 通读一次，删掉空话和重复表述。只润色已有中文稿件时直接用它，保留结构、术语、限定条件和作者口吻。样稿只参考表达，不借用其中的事实。
+- 汇报用 `internal-comms`。文档共创和重要评审稿的独立读者测试按需用 `doc-coauthoring`。英文技术写作用 `technical-writing` 和 `unslop`。普通问答和日常排查不触发写作流程。
+
+## 中文表达
 
 - 先给结论，再给支撑。能用一张图或一张表说清的，不写成段落：流程、调用关系和状态流转画 ASCII 或 Mermaid 图，对比和清单用表格。回复默认短：简单问题三五句；复杂问题先一张图或表，再配几句说明；用户要细节再展开。一段话不超过四五句。
 - 先认场合再定口吻：技术内容用专业术语原词，对外正式和敬语场合把话说准说全，群聊和随手回复才往口语靠。
@@ -56,7 +60,6 @@ Codex 用 `$<skill>`，Claude Code 和 Cursor 用同名的 `/` 命令。目标 s
 - 不用「不是 X 而是 Y」和它的变体（「不在 A，而在 B」「看似 X 实则 Y」「你以为 X 其实 Y」）、加粗冒号排比、凑数的三连罗列、给标题编号或用「三板斧」这类量词当标题、标题里的破折号、元话语（「值得深思」「综上所述」）和捧场话（「好问题」「希望对你有帮助」）。
 - 用有实际动作的动词，少用「进行」「实现」「完成」；用具体数字代替「显著」「大幅」。词要配得上它形容的对象。比喻只用来解释读者不懂的概念，不拿来论证。
 - 相邻两句合成一句不丢信息就合成一句，整段可删就删。不写「先铺垫、再展开、最后小结」。平视读者，不居高临下，也不讨好。
-- 长文定稿前配合 `unslop` / `technical-writing` 通读精简，重要评审方案配合 `doc-coauthoring` 做独立读者测试。
 
 ## 证据
 

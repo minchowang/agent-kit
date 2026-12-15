@@ -10,7 +10,7 @@
 - `skills/`：遵循社区优先原则，仅保留社区缺失的 2 个 100% 自包含 skill（符合 `agentskills.io` 规范与 `.claude-plugin/marketplace.json` 清单）：
   - `skills/diagram/`：飞书/Lark 可编辑画板适配、PlantUML 预检与统一色板 SVG/PNG 渲染（`SKILL.md`、`agents/openai.yaml`、`references/`、`scripts/`、`assets/`）。纯本地 Markdown 通用 Mermaid 绘图交由外部 `mermaid-diagram`。
   - `skills/lead/`：宿主无关的大需求总控台（Coordinator）编排入口（支持 `lead` / `/lead` / `$lead` 三端直调），串联需求对齐、`.scratch/` Markdown 契约、可选 `plannotator` 批注闸门与隔离工作区并发派工。
-- `externals.json` 与 `scripts/sync-externals.py`：声明并按需稀疏同步 5 个一线社区源（`mattpocock-skills` 完整工程基座、`pstack` 硬核原子件、`anthropics-skills` 官方汇报与方案共创、`mermaid-diagram` 本地绘图、`plannotator` 交互式划词批注与代码评审），不在仓库内引入 git submodule 或复制上游提示词。
+- 在 `externals.json` 登记社区源和 skill 路径，由 `scripts/sync-externals.py` 同步。中文技术写作和润色分别由 `zh-tech-writing`、`humanizer-zh` 提供。调用规则写在 `shared/AGENTS.md`，不引入 git submodule 或复制上游提示词。
 - `scripts/setup-project.sh`：按需把内置 `diagram` / `lead` 与外部社区 skill 软链进大项目（`<project>/.agents/skills/`）或全局（`~/.agents/skills/`）。
 - `scripts/install.sh` / `scripts/uninstall.sh`：管理全局规则（`shared/AGENTS.md`）、内置 skill 软链与卸载清单。
 - `templates/hooks/`：hook 示例，默认不安装，仅在 `--hooks-into` 或手动复制时进入项目。
