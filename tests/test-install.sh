@@ -190,6 +190,38 @@ print("frontmatter ok")
 PY
 ok "skill frontmatter"
 
+local_home="$BASE/local user"
+local_repo="$BASE/portable kit"
+mkdir -p "$local_home"
+stage_repo "$local_repo"
+local_install() {
+  HOME="$local_home" python3 "$local_repo/scripts/install-local.py" "$@" >/dev/null
+}
+local_install --dry-run codex claude
+[ ! -e "$local_home/.agents" ] || fail "Dry run wrote files"
+mkdir -p "$local_home/.claude"
+printf 'mine\n' > "$local_home/.claude/CLAUDE.md"
+if local_install codex claude 2>/dev/null; then fail "Expected a conflict"; fi
+[ ! -e "$local_home/.agents" ] || fail "Preflight wrote files"
+mv "$local_home/.claude/CLAUDE.md" "$local_home/original"
+mkdir "$BASE/escape"
+ln -s "$BASE/escape" "$local_home/.agents"
+if local_install codex 2>/dev/null; then fail "Followed a parent symlink"; fi
+[ ! -e "$BASE/escape/AGENTS.md" ] || fail "Wrote outside HOME"
+unlink "$local_home/.agents"
+local_install codex claude gemini antigravity pi trae opencode copilot
+printf 'custom\n' >> "$local_home/.agents/AGENTS.md"
+local_install codex claude
+mv "$local_repo" "$local_repo moved"
+for f in .codex/AGENTS.md .claude/CLAUDE.md .gemini/GEMINI.md .pi/agent/AGENTS.md .trae/AGENTS.md .config/opencode/AGENTS.md .copilot/copilot-instructions.md; do
+  [ "$local_home/$f" -ef "$local_home/.agents/AGENTS.md" ] || fail "Wrong target for $f"
+  grep -qx custom "$local_home/$f" || fail "Local customization lost"
+done
+[ ! -L "$local_home/.agents/skills/lead" ] || fail "Standalone skill depends on repository"
+assert_same_file "$ROOT/skills/lead/SKILL.md" "$local_home/.claude/skills/lead/SKILL.md"
+[ "$(ls -A "$local_home/.agents/skills")" = "lead" ] || fail "Unexpected skill"
+ok "Standalone install, conflict preflight and checkout independence"
+
 grep -q 'agent-kit:shared-rules' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少标记"
 if grep -q 'agent-kit:shared-rules' "$ROOT/AGENTS.md"; then
   fail "根 AGENTS.md 含有用户规则标记，可能被误装成全局规则"
@@ -202,10 +234,11 @@ for item in $SKILL_NAMES; do
   case " $RETIRED_SKILL_NAMES " in *" $item "*) fail "$item 同时在退役名单里" ;; esac
 done
 [ ! -d "$ROOT/skills/plan" ] || fail "不应再保留会盖住 /plan 的 skill"
-grep -q 'diagram' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diagram 说明"
-grep -q 'disable-model-invocation' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少显式 skill 路径回退说明"
+if grep -Eq 'mermaid-diagram|zh-tech-writing|humanizer-zh|setup-matt-pocock-skills' "$ROOT/shared/AGENTS.md"; then
+  fail "Global instructions should not require optional skills"
+fi
 grep -q '\.scratch/' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少本地 .scratch/ 默认拆单约定"
-grep -q '1500' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少 diff 体量闸门"
+grep -q 'lead' "$ROOT/shared/AGENTS.md" || fail "Missing coordinator entry"
 grep -q '一个交付负责人' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少交付负责人"
 grep -q '接口约定' "$ROOT/shared/AGENTS.md" || fail "共享规则缺少接口约定"
 if grep -R -n '一次只改一个仓库' "$ROOT/shared" "$ROOT/README.md" "$ROOT/templates" "$ROOT/skills"; then
@@ -218,12 +251,9 @@ if grep -q 'IMPORTANT' "$ROOT/shared/AGENTS.md"; then
   fail "共享规则不应使用 IMPORTANT"
 fi
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["plugins"][0]["skills"]==["./skills/diagram","./skills/lead"]' "$ROOT/.claude-plugin/marketplace.json" || fail "marketplace.json 校验失败"
-for hub in diagram lead; do
-  if grep -q 'disable-model-invocation' "$ROOT/skills/$hub/SKILL.md"; then
-    fail "$hub 应保留三端可见（无 disable-model-invocation）"
-  fi
-  grep -q 'allow_implicit_invocation: true' "$ROOT/skills/$hub/agents/openai.yaml" || fail "$hub 应允许隐式发现"
-done
+grep -qx 'disable-model-invocation: true' "$ROOT/skills/lead/SKILL.md" || fail "lead must require explicit invocation"
+grep -q 'allow_implicit_invocation: false' "$ROOT/skills/lead/agents/openai.yaml" || fail "Codex lead policy drifted"
+grep -q 'allow_implicit_invocation: true' "$ROOT/skills/diagram/agents/openai.yaml" || fail "diagram policy drifted"
 grep -q 'references/lark.md' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 references/lark.md"
 grep -q 'scripts/render.py' "$ROOT/skills/diagram/SKILL.md" || fail "diagram 没有引用包内 scripts/render.py"
 python3 -c '
@@ -249,7 +279,11 @@ for name in zh-tech-writing humanizer-zh; do
   mkdir -p "$cache"
   printf -- '---\nname: %s\ndescription: demo\n---\n' "$name" > "$cache/SKILL.md"
 done
-HOME="$writing_home" "$ROOT/scripts/setup-project.sh" --project "$proj_offline" --offline >/dev/null || fail "setup-project --offline 失败"
+default_project="$BASE/lead only"
+HOME="$writing_home" "$ROOT/scripts/setup-project.sh" --project "$default_project" >/dev/null
+assert_symlink "$default_project/.agents/skills/lead" "$root_phys/skills/lead"
+[ "$(ls -A "$default_project/.agents/skills")" = "lead" ] || fail "Default setup installed optional skills"
+HOME="$writing_home" "$ROOT/scripts/setup-project.sh" --project "$proj_offline" --only all --offline >/dev/null || fail "setup-project --offline 失败"
 assert_symlink "$proj_offline/.agents/skills/diagram" "$root_phys/skills/diagram"
 assert_symlink "$proj_offline/.agents/skills/lead" "$root_phys/skills/lead"
 for name in zh-tech-writing humanizer-zh; do

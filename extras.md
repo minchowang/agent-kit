@@ -1,15 +1,35 @@
-# 外部 skill
+# 怎样跟进工程方法
 
-这里只记录推荐，不代为安装。本仓库没有会执行这些安装命令的脚本。外部 skill 只提供做法，不改变这次的范围、验收和完成定义，也不要和 agent-kit 里同一职责的 skill 各做一遍。没有看到的自动触发，不要写成已经生效。
+选择会解决实际问题的流程。上游安装包保持原样，本机只维护客户端入口、平台接口和项目验收。下列都可单独选用。
 
-引入之前先自己读它的 `SKILL.md` 和脚本，看有没有 hook、联网和遥测。固定到某一个版本或提交，不要总跟默认分支。同时启用的 skill 不要多到把上下文占满。
+| 组件 | 借鉴的内容 | 接入边界 |
+|---|---|---|
+| [Cursor Projects](https://cursor.com/blog/projects) | 一项长期工作由一条协调会话持续跟进 | 换用 Orca 时，任务记录、隔离工作区与唤醒由 Orca 提供 |
+| [pstack](https://github.com/cursor/plugins/tree/main/pstack) | poteto-mode 选工程流程，必要时独立探索、审查或验证 | 由宿主管理模型和权限，避免 Worker 再开一层总控 |
+| [Cursor Team Kit](https://github.com/cursor/plugins/tree/main/cursor-team-kit) | 让改动更易审、汇总反馈、核对 CI、验证声明 | 代码托管平台不同时，沿用方法，替换取数和写入命令 |
+| [orchestrate](https://github.com/cursor/plugins/tree/main/orchestrate/skills/orchestrate) | [交接记录](https://github.com/cursor/plugins/blob/main/orchestrate/skills/orchestrate/references/handoffs.md)和[独立验证者](https://github.com/cursor/plugins/blob/main/orchestrate/skills/orchestrate/prompts/verifier.md) | 已有宿主编排时不重复运行另一套调度器 |
 
-优先用工具自带的命令，而不是再装一套相近的 skill：
+## 显式使用专项流程
 
-- Claude Code：`/code-review`、`/verify`、worktree（`/batch` 和 `WorktreeCreate` 会用到隔离工作区）。`/plan` 是计划模式，`/goal` 用来按条件继续做。
-- Codex：`/review`、`/plan`、`/goal`。
+Cursor 和 Claude Code 的安装入口见 [pstack README](https://github.com/cursor/plugins/blob/main/pstack/README.md)。从客户端技能菜单确认实际的 poteto-mode 名称和命名空间。仅能加载普通技能的宿主可保留一个手动入口，指向完整原包的入口文件，按原文件所在目录解析相对引用。仅复制单个 SKILL.md 会丢失 playbooks 和同级依赖。没有插件支持的子代理、模型或工具不能假定可用。
 
-## superpowers
+[externals.json](externals.json) 是历史可选目录，条目跟踪各自的 ref。里面的 pstack 子集不等同于完整插件。用 `python3 scripts/sync-externals.py --list` 查看映射。需要旧版单项时在独立目录中选择来源，避免把整个清单挂到全局。不要直接编辑第三方缓存。
+
+## 只读更新检查
+
+可在宿主自动化中保存以下提示。先手动运行，明确目标、频率、预算和接收人后再启用。只对照公开上游和本机安装元数据，不读取私人对话。
+
+> 对比当前已安装版本和上游指定版本，逐项列出涉及入口、授权、角色分工、提交行为、验证或宿主适配的实际文件变化。注明来源、影响和可复测的场景。无变化只报版本。不得安装、升级、改文件、发消息或开单。
+
+用同一模型、推理预算、版本和样本对比两个配置。重点看误触发、漏报、返工、人工介入和耗时。至少试一次普通问答、一次失败验证、一次任务中断后恢复。保留可回退版本。
+
+[持续改进](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/09-make-it-yours.md)可借鉴 reflect、correct 和 no-prose。一次反馈先核实。重复错误优先用接口、类型、测试或 CI 解决。读取会话历史、改规则和改代码分别按授权执行。
+
+## 往期可选工具记录
+
+以下为早期版本的独立安装说明，仅供已有环境核对。使用前检查上游当前版本。这里没有会执行这些安装命令的脚本。
+
+### superpowers
 
 <https://github.com/obra/superpowers>，MIT。
 
@@ -23,7 +43,7 @@
 
 这些是按工具安装插件，README 没有写「只对当前仓库启用」的开关。不确定卸载是否每个工具都有对称命令，用之前先看该工具自己的插件说明。
 
-## spec-kit
+### spec-kit
 
 <https://github.com/github/spec-kit>，适合重量级的规格驱动开发。日常轻量规格与方案直接用外部挂载的 `to-spec` 或 `doc-coauthoring`，不替代它。
 
@@ -36,7 +56,7 @@ specify init my-project --integration copilot
 
 示例用的是 GitHub Copilot。其他 Agent 的 `--integration` 值在官方 integrations 文档里，这里没有逐个核实。
 
-## webapp-testing
+### webapp-testing
 
 <https://github.com/anthropics/skills> 的 `skills/webapp-testing`，用 Playwright 检查本地网页。适合按项目使用，不要因为一个技能装上一整套无关示例。
 

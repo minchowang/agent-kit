@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: 飞书/Lark 可编辑画板适配与统一色板出图：将 Mermaid、PlantUML 或画板 DSL 发布为 Lark 可编辑画板并做节点/预览校验，或按统一色板渲染 SVG/PNG（泳道图、血缘图、架构图）。纯本地 Markdown 的通用 Mermaid 绘图优先交由社区 mermaid-diagram skill。
+description: 飞书/Lark 可编辑画板适配与统一色板出图：将 Mermaid、PlantUML 或画板 DSL 发布为 Lark 可编辑画板并做节点/预览校验，或按统一色板渲染 SVG/PNG（泳道图、血缘图、架构图）。普通 Markdown 绘图无需此技能。
 license: MIT
 metadata:
   version: "1.0.0"
@@ -17,7 +17,7 @@ metadata:
 
 ## 何时不用
 
-只需在本地 Markdown 文档里画通用 Mermaid 图时，直接用社区的 `mermaid-diagram` skill；只需文字或简单表格就能说清时不用画图；统计报表走取数/BI 工具。
+只需在本地 Markdown 文档里画通用 Mermaid 图时，可直接写 Mermaid；只需文字或简单表格就能说清时不用画图；统计报表走取数/BI 工具。
 
 ## 包内资源（100% 自包含）
 

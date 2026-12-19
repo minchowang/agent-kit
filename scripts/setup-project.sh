@@ -2,7 +2,7 @@
 # 统一安装入口：按需将外部社区 skill（externals.json）与内置 diagram/lead skill 安装进大项目或全局。
 #
 # 用法示例：
-#   ./scripts/setup-project.sh --project /path/to/big-project                 # 装进大项目：外部 skill + diagram + lead
+#   ./scripts/setup-project.sh --project /path/to/big-project                 # 默认只链接 lead
 #   ./scripts/setup-project.sh --project /path/to/big-project --only diagram  # 只装飞书画图 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --only lead     # 只装总控编排 skill
 #   ./scripts/setup-project.sh --project /path/to/big-project --only externals # 只装外部社区 skill
@@ -26,7 +26,7 @@ usage() {
 选项：
   --project <dir>     安装到指定大项目的 <dir>/.agents/skills/
   --global            安装到全局 ~/.agents/skills/（若存在 ~/.agents/bin/sync-skills.py 则自动同步）
-  --only <mode>       仅安装某一部分：diagram | lead | externals
+  --only <mode>       选择 lead（默认）、diagram、externals 或 all
   --source <id>       仅同步 externals.json 中的指定外部源（如 pstack 或 mattpocock-skills）
   --offline           离线模式：外部 skill 仅复用本机缓存，不访问网络
   --force             若已有指向他处的同名软链，允许改挂
@@ -46,7 +46,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --only)
-      [ $# -ge 2 ] || { echo "错误：--only 需要 diagram|lead|externals" >&2; exit 2; }
+      [ $# -ge 2 ] || { echo "错误：--only 需要 diagram|lead|externals|all" >&2; exit 2; }
       ONLY="$2"
       shift 2
       ;;
@@ -161,7 +161,15 @@ INSTALL_LEAD=1
 INSTALL_EXTERNALS=1
 
 case "$ONLY" in
-  "") ;;
+  "")
+    INSTALL_DIAGRAM=0
+    if [ -n "$SOURCE_FILTER" ]; then
+      INSTALL_LEAD=0
+    else
+      INSTALL_EXTERNALS=0
+    fi
+    ;;
+  all) ;;
   diagram)
     INSTALL_DIAGRAM=1; INSTALL_LEAD=0; INSTALL_EXTERNALS=0 ;;
   lead)
@@ -169,7 +177,7 @@ case "$ONLY" in
   externals)
     INSTALL_DIAGRAM=0; INSTALL_LEAD=0; INSTALL_EXTERNALS=1 ;;
   *)
-    echo "错误：--only 仅支持 diagram | lead | externals" >&2
+    echo "错误：--only 仅支持 diagram | lead | externals | all" >&2
     exit 2 ;;
 esac
 
